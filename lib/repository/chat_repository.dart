@@ -1,0 +1,310 @@
+import 'package:chatia_proj/database/database.dart';
+import 'package:chatia_proj/models/character.dart';
+import 'package:chatia_proj/models/chat.dart';
+import 'package:chatia_proj/models/expression.dart';
+import 'package:chatia_proj/models/participant.dart';
+import 'package:chatia_proj/models/recent_chat.dart';
+import 'package:chatia_proj/models/vn_chat_state.dart';
+import 'package:chatia_proj/models/vn_chatlog.dart';
+import 'package:chatia_proj/models/vn_message.dart';
+import 'package:drift/drift.dart';
+import 'package:flutter/material.dart' show debugPrint;
+import 'package:rxdart/rxdart.dart';
+
+class ChatRepository {
+  final AppDatabase db = database;
+
+  /// Create new VN Chat
+  Future<int> createNewVnChat(
+    int characterId,
+    int personaId,
+    String chatName,
+    int vnScenarioId,
+  ) async {
+    try {
+      final createdAt = DateTime.now();
+      final lastMessage = DateTime.now();
+      final newChat = Chat(
+        type: "vn",
+        vnScenarioId: vnScenarioId,
+        name: chatName,
+        createdAt: createdAt,
+        lastMessage: lastMessage,
+      ).toCompanion();
+      final newChatId = await db.into(db.chats).insert(newChat);
+      final participantPersona = Participant(
+        chatId: newChatId,
+        characterId: personaId,
+      ).toCompanion();
+      final characterPersona = Participant(
+        chatId: newChatId,
+        characterId: characterId,
+      ).toCompanion();
+      await db.into(db.participants).insert(participantPersona);
+      await db.into(db.participants).insert(characterPersona);
+      return newChatId;
+    } catch (e) {
+      throw Exception("Database communication error: $e");
+    }
+  }
+
+  /// Get last chat with character
+  Future<Chat?> getLastChatWithCharacter(int characterId) async {
+    final query = (db.select(db.chats))
+      ..where(
+        (c) => c.id.isInQuery(
+          db.selectOnly(db.participants)
+            ..addColumns([db.participants.chatId])
+            ..where(db.participants.characterId.equals(characterId)),
+        ),
+      )
+      ..orderBy([(c) => OrderingTerm.desc(c.lastMessage)])
+      ..limit(1);
+
+    return query.getSingleOrNull();
+  }
+
+  
+  /*Stream<int?> watchLastVnChatIdWithCharacter(int characterId) {
+    final query = db.select(db.chats)
+      ..where(
+        (c) =>
+            c.type.equals('vn') &
+            c.id.isInQuery(
+              db.selectOnly(db.participants)
+                ..addColumns([db.participants.chatId])
+                ..where(db.participants.characterId.equals(characterId)),
+            ),
+      )
+      ..orderBy([(c) => OrderingTerm.desc(c.lastMessage)])
+      ..limit(1);
+
+    // Executamos o watch e mapeamos o objeto Chat para apenas o seu ID
+    return query.watchSingleOrNull().map((chat) => chat?.id);
+  }*/
+
+  /// watches the most recent chat
+  Stream<Chat?> watchLastChatWithCharacter(int characterId) {
+    final query = (db.select(db.chats)
+      ..where(
+        (c) =>
+            c.id.isInQuery(
+              db.selectOnly(db.participants)
+                ..addColumns([db.participants.chatId])
+                ..where(db.participants.characterId.equals(characterId)),
+            ),
+      )
+      ..orderBy([(c) => OrderingTerm.desc(c.lastMessage)])
+      ..limit(1));
+
+    // O Drift criará um stream que emite um novo valor
+    // toda vez que as tabelas 'chats' ou 'participants' sofrerem alteração.
+    return query.watchSingleOrNull();
+  }
+
+  Stream<List<RecentChat>> watchRecentChatsFromCharacter(int characterId) {
+    // Get all chats where the character is a participant
+    final chatsStream =
+        (db.select(db.chats)
+              ..where(
+                (c) => c.id.isInQuery(
+                  db.selectOnly(db.participants)
+                    ..addColumns([db.participants.chatId])
+                    ..where(db.participants.characterId.equals(characterId)),
+                ),
+              )
+              ..orderBy([(c) => OrderingTerm.desc(c.lastMessage)]))
+            .watch();
+
+    return chatsStream.map((chats) {
+      return chats.map((chat) {
+        return RecentChat(
+          chatId: chat.id!,
+          chatName: chat.name,
+          type: chat.type,
+          lastMessageTimestamp: chat.lastMessage,
+        );
+      }).toList();
+    });
+  }
+
+  /// Watch a chat
+  Stream<Chat> watchChat(int chatId) {
+    return (db.select(
+      db.chats,
+    )..where((c) => c.id.equals(chatId))).watchSingle();
+  }
+
+  //watch all chats where the character is a participant
+  Stream<List<Chat>> watchAllChatsFromCharacter(int characterId) {
+    final query = (db.select(db.chats)
+      ..where(
+        (c) => c.id.isInQuery(
+          db.selectOnly(db.participants)
+            ..addColumns([db.participants.chatId])
+            ..where(db.participants.characterId.equals(characterId)),
+        ),
+      )
+      ..orderBy([(c) => OrderingTerm.desc(c.lastMessage)]));
+
+    return query.watch();
+  }
+
+  /// Get all chats
+  Future<List<Chat>> getAllChats() async {
+    try {
+      return await db.select(db.chats).get();
+    } catch (e) {
+      debugPrint("Ocorreu um erro na tabela Chats: $e");
+      final empty = List<Chat>.empty();
+      return empty;
+    }
+  }
+
+  /// Get all participants
+  Future<List<Participant>> getAllParticipants() async {
+    try {
+      return await db.select(db.participants).get();
+    } catch (e) {
+      debugPrint("Ocorreu um erro na tabela PARTICIPANTS: $e");
+      final empty = List<Participant>.empty();
+      return empty;
+    }
+  }
+
+  /// Update the chatname
+  Future updateChatName(int chatId, String newChatName) async{
+    return (db.update(db.chats)
+      ..where((c) => c.id.equals(chatId)))
+      .write(ChatsCompanion(
+        name: Value(newChatName)
+      )
+    );
+  }
+
+  /// Carrega chat + characters uma única vez
+  Future<(Chat, List<Character>)> loadChatLog(int chatId) async {
+    final chat = await (db.select(db.chats)
+      ..where((t) => t.id.equals(chatId)))
+        .getSingle();
+
+    final characters = await (db.select(db.participants).join([
+      innerJoin(
+        db.characters,
+        db.characters.id.equalsExp(db.participants.characterId),
+      ),
+    ])..where(db.participants.chatId.equals(chatId)))
+        .get()
+        .then((rows) => rows.map((row) => row.readTable(db.characters)).toList());
+
+    return (chat, characters);
+  }
+
+  /// Carrega chat + characters + expressões + background uma única vez
+  Future<(Chat, List<Character>, List<ExpressionModel>, String?)> loadVnChatLog(int chatId) async {
+    final chat = await (db.select(db.chats)
+      ..where((t) => t.id.equals(chatId)))
+        .getSingle();
+
+    final characters = await (db.select(db.participants).join([
+      innerJoin(
+        db.characters,
+        db.characters.id.equalsExp(db.participants.characterId),
+      ),
+    ])..where(db.participants.chatId.equals(chatId)))
+        .get()
+        .then((rows) => rows.map((row) => row.readTable(db.characters)).toList());
+
+    // Load expressions from vn scenario
+    final expressions = await (db.select(db.expressions)..where((e) => e.vnScenarioId.equals(chat.vnScenarioId))).get();
+    final vnScenario = await (db.select(db.visualNovelScenarios)..where((v) => v.id.equals(chat.vnScenarioId))).getSingle();
+    final backgroundImgPath = vnScenario.backgroundImgPath;
+
+    return (chat, characters, expressions, backgroundImgPath);
+  }
+
+  /// Watch vn chat state
+  Stream<VnChatState> watchVnChatStateRedux(int chatId){
+    // 1. Carrega tudo que não muda como Future, uma única vez
+    final staticDataFuture = Future.wait([
+      loadVnChatLog(chatId), //chat + characters + expressions
+      (db.select(db.appSettings)..where((s) => s.id.equals(1))).getSingle(),
+    ]);
+
+    // 2. Converte o Future em Stream (emite 1 vez), depois switchMap para o Stream de mensagens
+    return Stream.fromFuture(staticDataFuture).switchMap((results) {
+      final chatLog = results[0] as (Chat, List<Character>, List<ExpressionModel>, String?);
+      final appSettings = results[1] as AppSetting;
+
+      //3. Agora sim, assiste somente as mensagens
+      return watchVnMessages(chatId).map((vnMessages) {
+        return VnChatState(
+          log: VnChatLog(
+            chat: chatLog.$1,
+            characters: chatLog.$2,
+            vnMessages: vnMessages,
+          ),
+          appSettings: appSettings,
+          expressions: chatLog.$3,
+          backgroundImgPath: chatLog.$4,
+        );
+      });
+    });
+  }
+
+  /// get vn chat state
+  Future<VnChatState> getVnChatStateRedux(int chatId) async {
+    final chatLog = await loadVnChatLog(chatId);
+    final appSettings = await (db.select(db.appSettings)..where((s) => s.id.equals(1))).getSingle();
+    final vnMessages = await (db.select(db.vnMessages)
+      ..where((t) => t.chatId.equals(chatId))
+      ..orderBy([(t) => OrderingTerm.asc(t.timestamp)]))
+      .get();
+
+    return VnChatState(
+      log: VnChatLog(
+        chat: chatLog.$1,
+        characters: chatLog.$2,
+        vnMessages: vnMessages,
+      ),
+      appSettings: appSettings,
+      expressions: chatLog.$3,
+      backgroundImgPath: chatLog.$4
+    );
+  }
+  
+  /// Watch vn messages
+  Stream<List<VnMessage>> watchVnMessages(int chatId){
+    return (db.select(db.vnMessages)
+      ..where((t) => t.chatId.equals(chatId))
+      ..orderBy([(t) => OrderingTerm.asc(t.timestamp)]))
+    .watch();
+  }
+
+  /// Delete chat
+  Future deleteChat(int chatId) async {
+    return (db.delete(db.chats)..where((c) => c.id.equals(chatId))).go();
+  }
+
+  /// Deletes all chats where the specified character is a participant.
+  /// This should be called before deleting a character to ensure all associated
+  /// chats are completely removed. The database cascade will automatically delete
+  /// all participants and messages linked to these chats.
+  Future<void> deleteAllChatsForCharacter(int characterId) async {
+    try {
+      // Get all chat IDs where this character is a participant
+      final chatIds = await (db.selectOnly(db.participants)
+            ..addColumns([db.participants.chatId])
+            ..where(db.participants.characterId.equals(characterId)))
+          .map((row) => row.read(db.participants.chatId))
+          .get();
+
+      // Delete all those chats (cascade will handle participants and messages)
+      for (final chatId in chatIds) {
+        await deleteChat(chatId!);
+      }
+    } catch (e) {
+      throw Exception("Database communication error: $e");
+    }
+  }
+}
