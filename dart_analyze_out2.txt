@@ -1,0 +1,13 @@
+Analyzing vn_group_sentence.dart, vn_group_character_sprite.dart, vn_group_chatbox.dart, group_chat_log.dart, vn_group_chat.dart, message_repository.dart, vn_group_sprite_controller_test.dart...
+
+   info - lib\materials\group_chat_log.dart:35:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\group_chat_log.dart:50:9 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\group_chat_log.dart:51:9 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\group_chat_log.dart:92:23 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_group_chatbox.dart:58:9 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_group_chatbox.dart:197:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_group_chatbox.dart:222:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_group_chatbox.dart:223:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_group_chat.dart:579:17 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+
+9 issues found.

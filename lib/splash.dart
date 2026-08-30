@@ -7,6 +7,7 @@ import 'package:chatia_proj/repository/appsettings_repository.dart';
 import 'package:chatia_proj/repository/character_repository.dart';
 import 'package:chatia_proj/repository/theme_notifier.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -26,12 +27,22 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState(){
     super.initState();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
     appSettingStream = locator<AppsettingsRepository>().watchAppSettings();
   }
 
   @override
   void dispose(){
     super.dispose();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
     _nameController.dispose();
   }
 

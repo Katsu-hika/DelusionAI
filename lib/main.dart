@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:chatia_proj/repository/theme_notifier.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 //ATENÇÃO: qualquer erro relacionado a uma table não encontrada, é porque a database existente não está deixando criar.
 //Utilize um novo banco de daods em database ou busque solucionar o erro.
@@ -27,6 +28,14 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final router = locator<GoRouter>();
     return MaterialApp.router(
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate
+      ],
+      supportedLocales: const [
+        Locale('pt', 'BR'),
+      ],
       routerConfig: router,
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: SnackbarService.messengerKey,

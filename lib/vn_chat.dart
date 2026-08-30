@@ -9,8 +9,10 @@ import 'package:chatia_proj/materials/animated_icon.dart';
 import 'package:chatia_proj/materials/chat_log.dart';
 import 'package:chatia_proj/materials/custom_text_button.dart';
 import 'package:chatia_proj/materials/error_page.dart';
+import 'package:chatia_proj/materials/future_icon_button.dart';
 import 'package:chatia_proj/materials/vn_character_sprite.dart';
 import 'package:chatia_proj/materials/vn_chatbox.dart';
+import 'package:chatia_proj/materials/vn_ui_button.dart';
 import 'package:chatia_proj/models/character.dart';
 import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/models/vn_chat_state.dart';
@@ -78,6 +80,15 @@ class _VnChatPageState extends State<VnChatPage> {
 
   //bool to control the visibility of the dialogbox
   bool _isDialogBoxVisible = true;
+
+  //whether the chat log overlay or the reply bottom sheet is currently open.
+  //All tap/drag commands are ignored while one of them is on screen.
+  bool _isLogOpen = false;
+  bool _isReplySheetOpen = false;
+
+  //Accumulated vertical drag distance, used to reliably detect the drag
+  //direction (works for both slow drags and quick flicks).
+  double _verticalDragDelta = 0;
 
   //bool to control thinking mode
   bool enableThinking = true; 
@@ -200,29 +211,51 @@ EXAMPLE JSON OUTPUT:
     super.dispose();
   }
 
-  void _onVerticalDragEnd(DragEndDetails details) {
-  // Velocity do movimento vertical
-  final velocity = details.primaryVelocity ?? 0;
-
-  // Se a velocidade for positiva, o usuário arrastou para baixo
-  if (velocity > 200 && _isDialogBoxVisible) {
-    setState(() {
-      _isDialogBoxVisible = false;
-    });
-  } 
-  // Se a velocidade for negativa, arrastou para cima
-  else if (velocity < -200) {
-     if(!_isDialogBoxVisible)
-     {
-      setState(() {
-        _isDialogBoxVisible = true;
-      });
-     }
-     else{
-       openLog();
-     }
+  void _onVerticalDragStart(DragStartDetails details) {
+    _verticalDragDelta = 0;
   }
-}
+
+  void _onVerticalDragUpdate(DragUpdateDetails details) {
+    _verticalDragDelta += details.delta.dy;
+  }
+
+  void _onVerticalDragCancel() {
+    _verticalDragDelta = 0;
+  }
+
+  void _onVerticalDragEnd(DragEndDetails details) {
+    //Todos os comandos de gesto são ignorados enquanto o log ou o bottom
+    //sheet de resposta estiverem abertos.
+    if(_isLogOpen || _isReplySheetOpen) return;
+
+    final velocity = details.primaryVelocity ?? 0;
+    final double delta = _verticalDragDelta;
+    _verticalDragDelta = 0;
+
+    //Arrastou para baixo (ou um flick rápido para baixo): esconde a caixa.
+    //Se a caixa já estiver escondida, não faz nada.
+    if(delta > 50 || velocity > 300){
+      if(_isDialogBoxVisible){
+        setState(() {
+          _isDialogBoxVisible = false;
+        });
+      }
+      return;
+    }
+
+    //Arrastou para cima (ou um flick rápido para cima): se a caixa estiver
+    //escondida, mostra-a; senão, abre o log.
+    if(delta < -50 || velocity < -300){
+      if(!_isDialogBoxVisible){
+        setState(() {
+          _isDialogBoxVisible = true;
+        });
+      }
+      else{
+        openLog();
+      }
+    }
+  }
 
   List<VnSentence> createVNChatLog(List<VnMessage> vnMessages){
     List<VnSentence> vnChatLog = List.empty(growable: true);
@@ -496,19 +529,23 @@ EXAMPLE JSON OUTPUT:
         FocusScope.of(context).unfocus();
         _handleTap();
       },
-      // Detecta o arrasto vertical em qualquer lugar do corpo da página
+      // Detecta o arrasto vertical em qualquer lugar do corpo da página.
+      // O deslocamento acumulado define a direção com segurança.
+      onVerticalDragStart: _onVerticalDragStart,
+      onVerticalDragUpdate: _onVerticalDragUpdate,
       onVerticalDragEnd: _onVerticalDragEnd,
+      onVerticalDragCancel: _onVerticalDragCancel,
       // Garante que o GestureDetector capture toques na área vazia da tela
       behavior: HitTestBehavior.translucent,
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             onPressed: () => locator<GoRouter>().pop(), 
-            icon: const Icon(Icons.arrow_back, color: Colors.white)
+            icon: const VnIconBackdrop(icon: Icons.arrow_back)
           ),
           backgroundColor: Colors.transparent,
           actions: [
-            FutureTextButton(
+            FutureIconButton(
               onPressed: () async {
                 print(_openAIChatLog.length);
                 if(_openAIChatLog.length > 2){
@@ -544,13 +581,12 @@ EXAMPLE JSON OUTPUT:
                   SnackbarService.showSnackbar("Rewinded");
                 }
               },
-              icon: const Icon(Icons.fast_rewind, color: Colors.white),
-              child: const Text("Rewind", style: TextStyle(color: Colors.white),),
+              icon: const VnIconBackdrop(icon: Icons.fast_rewind, size: 30, iconSize: 18),
             ),
 
             PopupMenuButton<String>(
               position: PopupMenuPosition.under,
-              icon: const Icon(Icons.more_horiz, color: Colors.white),
+              icon: const VnIconBackdrop(icon: Icons.more_horiz),
               itemBuilder: (BuildContext context) => [
                 const PopupMenuItem<String>(
                   value: 'open log',
@@ -642,112 +678,9 @@ EXAMPLE JSON OUTPUT:
                       //se for a vez do personagem
                       if(vnChatBoxController.charName == character.name){
                         if(vnChatBoxController.currentIndex == vnSentencesDisplay.vnSentences.length-1){
-                          return FutureTextButton(
-                            onPressed: () async{
-                              try{
-                                oldVnSentencesDisplay = vnSentencesDisplay;
-                                final userResponse = await _abrirBottomSheet(context);
-                                if(userResponse != null){
-                                  //cria a VnSentence do usuario e já exibe na tela
-                                  final vnUserResponse = VnSentence(
-                                    name: userPersona.name,
-                                    isPersona: userPersona.isPersona, 
-                                    sentence: userResponse,
-                                  );
-                                  //salva no formatted log
-                                  _vnChatLog.add(vnUserResponse);
-                                  //atualiza o vn sprite e sentence
-                                  vnSentencesDisplay.vnSentences.clear();
-                                  vnSentencesDisplay.vnSentences.add(vnUserResponse);
-                                  vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
-                                  vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
-                                  botResponseReady.value = false;
-
-                                  //cria o openaimessagemodel do usuario para enviar para a IA
-                                  final openAIUserResponse = OpenAIChatCompletionChoiceMessageModel(
-                                    role: OpenAIChatMessageRole.user,
-                                    content: [
-                                      OpenAIChatCompletionChoiceMessageContentItemModel.text(userResponse)
-                                    ]
-                                  );
-                                  //salva no openaichatlog
-                                  _openAIChatLog.add(openAIUserResponse);
-                                  //espera a resposta da ia
-                                  var openAIBotResponse = await sendAndWaitReply(appSettings, character);
-                                  if(openAIBotResponse.choices[0].message.content?.first.text != null){
-                                    //formatar a mensagem da IA para sentences e salvar no formatted chat log
-                                    _vnBotReply = createVNSentencesFromOpenAIMessage(character, openAIBotResponse); //possivel pau
-                                    _vnChatLog.addAll(_vnBotReply!.vnSentences);
-                                    //salvar a mensagem da IA no openaichatlog
-                                    _openAIChatLog.add(openAIBotResponse.choices[0].message);
-
-                                    //salvar a mensagem do usuario e da IA no banco de dados
-                                    final userVnMessage = VnMessage(
-                                      chatId: widget.chatId, 
-                                      senderId: userPersona.id!, 
-                                      isPersona: true, 
-                                      content: userResponse, 
-                                      timestamp: DateTime.now()
-                                    );
-
-                                    final charVnMessage = VnMessage(
-                                      chatId: widget.chatId,
-                                      senderId: character.id!,
-                                      isPersona: false,
-                                      content: openAIBotResponse.choices[0].message.content!.first.text!,
-                                      timestamp: DateTime.now()
-                                    );
-                                    await locator<MessageRepository>().sendVnMessage(userVnMessage);
-                                    await locator<MessageRepository>().sendVnMessage(charVnMessage);
-                                    _chatInputController.clear();
-                                    botResponseReady.value = true;
-                                  }
-                                }
-                              } on FormatException {
-                                //desfaça as alterações em ambos os logs
-                                _vnChatLog.removeLast();
-                                _openAIChatLog.removeLast();
-                                //refaça a vnSentence com a última mensagem da IA no banco
-                                vnSentencesDisplay = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
-                                vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
-                                vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
-                                botResponseReady.value = null;
-                                SnackbarService.showSnackbar("Invalid JSON, try again.");
-                              }
-                              catch (e){
-                                //desfaça as alterações em ambos os logs
-                                _vnChatLog.removeLast();
-                                _openAIChatLog.removeLast();
-                                //refaça a vnSentence com a última mensagem da IA no banco
-                                vnSentencesDisplay = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
-                                vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
-                                vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
-                                botResponseReady.value = null;
-                                SnackbarService.showSnackbar("Woops! The AI messed up the format. Reply again.", duration: 3, showCloseIcon: true);
-                              }
-                            },
-                            icon: const Icon(Icons.messenger, color: Colors.white,),
-                            child: Stack(
-                              children: [
-                                Text(
-                                  "Reply", 
-                                  style: TextStyle(
-                                    fontSize: 16, 
-                                    foreground: Paint()
-                                    ..style = PaintingStyle.stroke
-                                    ..strokeWidth = 4
-                                    ..color = Colors.black,
-                                  ),
-                                ),
-                                const Text(
-                                  "Reply",
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              ]
-                            ),
+                          return FutureIconButton(
+                            onPressed: _sendUserReply,
+                            icon: const Icon(Icons.messenger, color: Colors.white, size: 16),
                           );
                         }
                         else{
@@ -784,7 +717,104 @@ EXAMPLE JSON OUTPUT:
     );
   }
 
+  /// Opens the reply bottom sheet and, when the user sends a message, sends it
+  /// to the AI, stores both messages in the database and prepares the new
+  /// response for display. Used by the "Reply" button and by the single-tap
+  /// shortcut on the chat screen when it is the user's turn to reply.
+  Future<void> _sendUserReply() async {
+    if(_isReplySheetOpen) return;
+    _isReplySheetOpen = true;
+    try{
+      oldVnSentencesDisplay = vnSentencesDisplay;
+      final userResponse = await _abrirBottomSheet(context);
+      if(userResponse != null){
+        //cria a VnSentence do usuario e já exibe na tela
+        final vnUserResponse = VnSentence(
+          name: userPersona.name,
+          isPersona: userPersona.isPersona, 
+          sentence: userResponse,
+        );
+        //salva no formatted log
+        _vnChatLog.add(vnUserResponse);
+        //atualiza o vn sprite e sentence
+        vnSentencesDisplay.vnSentences.clear();
+        vnSentencesDisplay.vnSentences.add(vnUserResponse);
+        vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
+        vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
+        botResponseReady.value = false;
+
+        //cria o openaimessagemodel do usuario para enviar para a IA
+        final openAIUserResponse = OpenAIChatCompletionChoiceMessageModel(
+          role: OpenAIChatMessageRole.user,
+          content: [
+            OpenAIChatCompletionChoiceMessageContentItemModel.text(userResponse)
+          ]
+        );
+        //salva no openaichatlog
+        _openAIChatLog.add(openAIUserResponse);
+        //espera a resposta da ia
+        var openAIBotResponse = await sendAndWaitReply(appSettings, character);
+        if(openAIBotResponse.choices[0].message.content?.first.text != null){
+          //formatar a mensagem da IA para sentences e salvar no formatted chat log
+          _vnBotReply = createVNSentencesFromOpenAIMessage(character, openAIBotResponse); //possivel pau
+          _vnChatLog.addAll(_vnBotReply!.vnSentences);
+          //salvar a mensagem da IA no openaichatlog
+          _openAIChatLog.add(openAIBotResponse.choices[0].message);
+
+          //salvar a mensagem do usuario e da IA no banco de dados
+          final userVnMessage = VnMessage(
+            chatId: widget.chatId, 
+            senderId: userPersona.id!, 
+            isPersona: true, 
+            content: userResponse, 
+            timestamp: DateTime.now()
+          );
+
+          final charVnMessage = VnMessage(
+            chatId: widget.chatId,
+            senderId: character.id!,
+            isPersona: false,
+            content: openAIBotResponse.choices[0].message.content!.first.text!,
+            timestamp: DateTime.now()
+          );
+          await locator<MessageRepository>().sendVnMessage(userVnMessage);
+          await locator<MessageRepository>().sendVnMessage(charVnMessage);
+          _chatInputController.clear();
+          botResponseReady.value = true;
+        }
+      }
+    } on FormatException {
+      //desfaça as alterações em ambos os logs
+      _vnChatLog.removeLast();
+      _openAIChatLog.removeLast();
+      //refaça a vnSentence com a última mensagem da IA no banco
+      vnSentencesDisplay = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
+      vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
+      vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
+      botResponseReady.value = null;
+      SnackbarService.showSnackbar("Invalid JSON, try again.");
+    }
+    catch (e){
+      //desfaça as alterações em ambos os logs
+      _vnChatLog.removeLast();
+      _openAIChatLog.removeLast();
+      //refaça a vnSentence com a última mensagem da IA no banco
+      vnSentencesDisplay = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
+      vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
+      vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
+      botResponseReady.value = null;
+      SnackbarService.showSnackbar("Woops! The AI messed up the format. Reply again.", duration: 3, showCloseIcon: true);
+    }
+    finally {
+      _isReplySheetOpen = false;
+    }
+  }
+
   void _handleTap() {
+    //Todos os comandos de gesto são ignorados enquanto o log ou o bottom
+    //sheet de resposta estiverem abertos.
+    if(_isLogOpen || _isReplySheetOpen) return;
+
     //se há texto em streaming, mostre o texto inteiro imediatamente.
     if(vnChatBoxController.isStreaming){
       vnChatBoxController.stopTypewriterAndShowFull();
@@ -794,25 +824,31 @@ EXAMPLE JSON OUTPUT:
     //verifica qual mensagem está na tela primeiro, do personagem ou do usuário?
     bool isPersonaSentencesOnDisplay = vnSentencesDisplay.isSentencesFromPersona();
     if(isPersonaSentencesOnDisplay){
-      //se tiver uma mensagem do bot pronta para disparo, mostre ela
+      //se a IA já respondeu, um toque revela a nova mensagem.
       if(botResponseReady.value == true){
         vnSentencesDisplay.vnSentences.clear();
         vnSentencesDisplay.vnSentences.addAll(_vnBotReply!.vnSentences);
         vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
         vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
         botResponseReady.value = null;
-        return;
       }
-      //se o bot ainda está processando as novas sentenças (botResponseReady.value == false), faça nada
-      //botResponseReady.value == null seria um comportamento anormal aqui, se isso acontecer verifique o código
+      //se a IA ainda está processando (botResponseReady.value == false),
+      //um toque não faz nada.
+      return;
     }
-    //se as sentenças em display for do personagem
+    //uma mensagem do personagem está na tela.
     else{
       if(botResponseReady.value == null){
-        _nextSentence();
-        return;
+        //se chegou ao fim da mensagem do personagem, é a vez do usuário:
+        //um toque abre o bottom sheet de resposta.
+        if(vnChatBoxController.currentIndex >= vnSentencesDisplay.vnSentences.length - 1){
+          _sendUserReply();
+        }
+        //senão, avança para a próxima sentença.
+        else{
+          _nextSentence();
+        }
       }
-      //botResponseReady.value == true ou false seria um comportamento anormal nessa parte, se isso acontecer verifique o código
     }
   }
 
@@ -822,7 +858,9 @@ EXAMPLE JSON OUTPUT:
   }
 
   Future openLog() async{
-    Navigator.push(
+    if(_isLogOpen) return;
+    _isLogOpen = true;
+    await Navigator.push(
       context,
       PageRouteBuilder(
         //Impede que a tela por baixo seja descartada ou escondida
@@ -838,6 +876,7 @@ EXAMPLE JSON OUTPUT:
         }
       )
     );
+    _isLogOpen = false;
   }
 
   Future<String?> _abrirBottomSheet(BuildContext context) async{

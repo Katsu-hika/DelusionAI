@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 /// O botão se mantém em circular loading enquanto processa a função. 
 class FutureTextButton extends StatefulWidget {
   final Widget child;
-  final Icon? icon;
+  final Widget? icon;
   final IconAlignment? iconAlignment;
   final Future<void> Function()? onPressed;
   final Widget? loadingWidget;

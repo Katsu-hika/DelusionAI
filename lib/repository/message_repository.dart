@@ -87,5 +87,34 @@ class MessageRepository {
     return messageId;
   }
 
+  /// Get the last vn message from a group chat
+  Future<VnGroupMessage?> getLastVnGroupMessage(int chatId) async {
+    final messages = await (db.select(db.vnGroupMessages)
+          ..where((m) => m.chatId.equals(chatId))
+          ..orderBy([
+            (m) => OrderingTerm.desc(m.timestamp),
+            (m) => OrderingTerm.desc(m.id),
+          ]))
+        .get();
+
+    if (messages.isEmpty) {
+      return null;
+    }
+
+    return messages.first;
+  }
+
+  /// Delete the last vn message from a group chat
+  Future<void> deleteLastVnGroupMessage(int chatId) async {
+    final lastMessage = await getLastVnGroupMessage(chatId);
+    if (lastMessage == null || lastMessage.id == null) {
+      return;
+    }
+
+    await (db.delete(db.vnGroupMessages)
+          ..where((m) => m.id.equals(lastMessage.id!)))
+        .go();
+  }
+
 
 }

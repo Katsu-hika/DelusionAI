@@ -7,6 +7,7 @@ import 'package:chatia_proj/materials/future_button.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
 import 'package:chatia_proj/repository/alternate_greetings_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -30,8 +31,23 @@ class EditVnBackgroundPageState extends State<EditVnBackgroundPage> {
 
   @override
   void initState(){
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
     futureVnScenario = locator<AlternateGreetingsRepository>().getVisualNovelGreeting(widget.vnScenarioId); 
     super.initState();
+  }
+
+  @override
+  void dispose(){
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    super.dispose();
   }
 
   void _loadBackground(String? backgroundPath) {

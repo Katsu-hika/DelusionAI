@@ -6,14 +6,16 @@ import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/database/database.dart' show AppSetting;
 import 'package:chatia_proj/materials/animated_icon.dart';
-import 'package:chatia_proj/materials/custom_text_button.dart';
 import 'package:chatia_proj/materials/error_page.dart';
+import 'package:chatia_proj/materials/future_icon_button.dart';
 import 'package:chatia_proj/materials/group_chat_log.dart';
 import 'package:chatia_proj/materials/vn_group_character_sprite.dart';
+import 'package:chatia_proj/materials/vn_ui_button.dart';
 import 'package:chatia_proj/materials/vn_group_chatbox.dart';
 import 'package:chatia_proj/models/character.dart';
 import 'package:chatia_proj/models/group_expression.dart';
 import 'package:chatia_proj/models/vn_group_chat_state.dart';
+import 'package:chatia_proj/models/vn_group_sentence.dart';
 import 'package:chatia_proj/models/vn_group_chatlog.dart';
 import 'package:chatia_proj/models/vn_group_message.dart';
 import 'package:chatia_proj/repository/chat_repository.dart';
@@ -24,20 +26,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 
-/// Each sentence of a message on the chat.
-class VnGroupSentence{
-  final String name;
-  final bool isPersona;
-  final String sentence;
-  File? expression;
-
-  VnGroupSentence({
-    required this.name,
-    required this.isPersona, 
-    required this.sentence, 
-    this.expression,
-  });
-}
+export 'package:chatia_proj/models/vn_group_sentence.dart';
 
 /// Current sentences loaded for user. Normally the last message from the chatlog.
 class VnGroupDisplay{
@@ -82,6 +71,15 @@ class _VnGroupChatPageState extends State<VnGroupChatPage> {
 
   //bool to control the visibility of the dialogbox
   bool _isDialogBoxVisible = true;
+
+  //whether the chat log overlay or the reply bottom sheet is currently open.
+  //All tap/drag commands are ignored while one of them is on screen.
+  bool _isLogOpen = false;
+  bool _isReplySheetOpen = false;
+
+  //Accumulated vertical drag distance, used to reliably detect the drag
+  //direction (works for both slow drags and quick flicks).
+  double _verticalDragDelta = 0;
 
   //bool to enable or disable thinking from the AI model
   bool enableThinking = true; 
@@ -211,9 +209,9 @@ EXAMPLE JSON OUTPUT:
     super.initState();
     _vnChatStateFuture = locator<ChatRepository>()
       .getVnGroupChatStateRedux(widget.chatId);
+    // The group chat shows the two character sprites side by side, so the
+    // screen must be kept in landscape while this page is open.
     SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
@@ -238,30 +236,51 @@ EXAMPLE JSON OUTPUT:
     super.dispose();
   }
 
-  void _onVerticalDragEnd(DragEndDetails details) {
-  // Velocity from vertical movement
-  final velocity = details.primaryVelocity ?? 0;
-
-  // If velocity is positive, user dragged touch down. Hide the dialogbox.
-  if (velocity > 200 && _isDialogBoxVisible) {
-    setState(() {
-      _isDialogBoxVisible = false;
-    });
-  } 
-  // else the user dragged up. Show the dialogbox
-  else if (velocity < -200) {
-     if(!_isDialogBoxVisible)
-     {
-      setState(() {
-        _isDialogBoxVisible = true;
-      });
-     }
-     //if the dialogbox is already visible, then show the log.
-     else{
-       openLog();
-     }
+  void _onVerticalDragStart(DragStartDetails details) {
+    _verticalDragDelta = 0;
   }
-}
+
+  void _onVerticalDragUpdate(DragUpdateDetails details) {
+    _verticalDragDelta += details.delta.dy;
+  }
+
+  void _onVerticalDragCancel() {
+    _verticalDragDelta = 0;
+  }
+
+  void _onVerticalDragEnd(DragEndDetails details) {
+    //Todos os comandos de gesto são ignorados enquanto o log ou o bottom
+    //sheet de resposta estiverem abertos.
+    if(_isLogOpen || _isReplySheetOpen) return;
+
+    final velocity = details.primaryVelocity ?? 0;
+    final double delta = _verticalDragDelta;
+    _verticalDragDelta = 0;
+
+    //Arrastou para baixo (ou um flick rápido para baixo): esconde a caixa.
+    //Se a caixa já estiver escondida, não faz nada.
+    if(delta > 50 || velocity > 300){
+      if(_isDialogBoxVisible){
+        setState(() {
+          _isDialogBoxVisible = false;
+        });
+      }
+      return;
+    }
+
+    //Arrastou para cima (ou um flick rápido para cima): se a caixa estiver
+    //escondida, mostra-a; senão, abre o log.
+    if(delta < -50 || velocity < -300){
+      if(!_isDialogBoxVisible){
+        setState(() {
+          _isDialogBoxVisible = true;
+        });
+      }
+      else{
+        openLog();
+      }
+    }
+  }
 
   /// Create an individual chatlog for AI consumption. (Add main prompt + characters + user persona + chatlog if exists)
   List<OpenAIChatCompletionChoiceMessageModel> createOpenAIChatLog(String? guidelines, List<VnGroupMessage> vnMessages){
@@ -395,7 +414,7 @@ EXAMPLE JSON OUTPUT:
             }
             else if(sequence['name'] == characters[1].name){
               expression = expressions.where(
-                (e) => e.name == sequence['expression'] && e.nude == expressionsNotifier.value.nudeCharacter1 && e.characterId == characters[0].id).firstOrNull;
+                (e) => e.name == sequence['expression'] && e.nude == expressionsNotifier.value.nudeCharacter1 && e.characterId == characters[1].id).firstOrNull;
             }
 
             vnChatLog.add(
@@ -544,13 +563,15 @@ EXAMPLE JSON OUTPUT:
           if(currentVnSentences.vnGroupSentences.isEmpty){
             //VnChatPage will always initiate from the first sentence of the last message of the chat.
             currentVnSentences = createVNSentencesFromMessage(chatlog.vnMessages.last.content);
-            //set the current expressions from each character sprite controller, however it's not working well.
-            //this should work like this: 
-            //if the current sentence is from characters[0].name{
-            //then load the expressions from character
-            /*for(var vnsc in vnSpriteController){
-              vnsc.setVnExpressions(currentVnSentences.vnGroupSentences);
-            }*/
+            //Restore the state of characters that have already spoken BEFORE the
+            //current message, so reopening an existing chat keeps both sprites on
+            //screen. For a brand new chat the current message is the only one, so
+            //nothing is seeded and sprites only appear when each character makes
+            //their first speech.
+            vnSpriteController.seedState(
+              _vnChatLog,
+              excludeLast: currentVnSentences.vnGroupSentences.length,
+            );
             vnSpriteController.setVnExpressions(currentVnSentences.vnGroupSentences);
             vnChatBoxController.setVnSentences(currentVnSentences.vnGroupSentences);
           }
@@ -572,19 +593,23 @@ EXAMPLE JSON OUTPUT:
         FocusScope.of(context).unfocus();
         _handleTap();
       },
-      // Detecta o arrasto vertical em qualquer lugar do corpo da página
+      // Detecta o arrasto vertical em qualquer lugar do corpo da página.
+      // O deslocamento acumulado define a direção com segurança.
+      onVerticalDragStart: _onVerticalDragStart,
+      onVerticalDragUpdate: _onVerticalDragUpdate,
       onVerticalDragEnd: _onVerticalDragEnd,
+      onVerticalDragCancel: _onVerticalDragCancel,
       // Garante que o GestureDetector capture toques na área vazia da tela
       behavior: HitTestBehavior.translucent,
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
             onPressed: () => locator<GoRouter>().pop(), 
-            icon: const Icon(Icons.arrow_back, color: Colors.white)
+            icon: const VnIconBackdrop(icon: Icons.arrow_back)
           ),
           backgroundColor: Colors.transparent,
           actions: [
-            FutureTextButton(
+            FutureIconButton(
               onPressed: () async {
                 print(_openAIChatLog.length);
                 if(_openAIChatLog.length > 2){
@@ -599,13 +624,13 @@ EXAMPLE JSON OUTPUT:
                   //se a última for da IA
                   else{
                     //deleta do banco e do openaichatlog
-                    await locator<MessageRepository>().deleteLastVnMessage(widget.chatId);
+                    await locator<MessageRepository>().deleteLastVnGroupMessage(widget.chatId);
                     _openAIChatLog.removeLast();
                     while(!_vnChatLog.last.isPersona){
                       _vnChatLog.removeLast();
                     }
                     if(_vnChatLog.last.isPersona){
-                      await locator<MessageRepository>().deleteLastVnMessage(widget.chatId);
+                      await locator<MessageRepository>().deleteLastVnGroupMessage(widget.chatId);
                       _openAIChatLog.removeLast();
                       while(_vnChatLog.last.isPersona){
                         _vnChatLog.removeLast();
@@ -620,12 +645,11 @@ EXAMPLE JSON OUTPUT:
                   SnackbarService.showSnackbar("Rewinded");
                 }
               },
-              icon: const Icon(Icons.fast_rewind, color: Colors.white),
-              child: const Text("Rewind", style: TextStyle(color: Colors.white),),
+              icon: const VnIconBackdrop(icon: Icons.fast_rewind, size: 30, iconSize: 18),
             ),
             PopupMenuButton<String>(
               position: PopupMenuPosition.under,
-              icon: const Icon(Icons.more_horiz, color: Colors.white),
+              icon: const VnIconBackdrop(icon: Icons.more_horiz),
               itemBuilder: (BuildContext context) => [
                 const PopupMenuItem<String>(
                   value: 'open log',
@@ -687,22 +711,23 @@ EXAMPLE JSON OUTPUT:
               builder: (context, value, _){
                 if(value.nudeCharacter0 != currentVnSentences.nude[0] || value.nudeCharacter1 != currentVnSentences.nude[1]){
                   int index = vnSpriteController.currentIndex;
-                  //recria o vndisplay com as expressões nude ou non nude para todos os personagens
+                  //Recria o chatlog e o display com as expressões nude ou non nude.
+                  //O chatlog é reconstruído para que AMBOS os personagens carreguem
+                  //a nova variante, mesmo quando um deles não aparece na mensagem atual.
+                  _vnChatLog = createVNChatLog(chatlog.vnMessages);
                   currentVnSentences = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
+                  vnSpriteController.seedState(
+                    _vnChatLog,
+                    excludeLast: currentVnSentences.vnGroupSentences.length,
+                  );
                   vnSpriteController.setVnExpressions(currentVnSentences.vnGroupSentences);
                   //atualiza sozinho
                   vnSpriteController.changeImageIndex(index);
                 }
                 //refaz a vn expressions atual com nude
-                  return Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      //toda expressão de um personagem vai ter o mesmo valor de defaultPadding
-                      //padding: EdgeInsets.only(bottom: screenSize!.height * 0.1),
-                      padding: const EdgeInsets.only(top:0),
-                      child: VnGroupCharacterSprite(controller: vnSpriteController),
-                    )
-                  );
+                return Positioned.fill(
+                  child: VnGroupCharacterSprite(controller: vnSpriteController),
+                );
               }
             ),
             //camada 3, caixa de texto, atualiza a cada sentence
@@ -719,110 +744,9 @@ EXAMPLE JSON OUTPUT:
                       //se for a vez do personagem
                       if(vnChatBoxController.charName != userPersona.name){
                         if(vnChatBoxController.currentIndex == currentVnSentences.vnGroupSentences.length-1){
-                          return FutureTextButton(
-                            onPressed: () async{
-                              try{
-                                lastVnSentences = currentVnSentences;
-                                final userResponse = await _abrirBottomSheet(context);
-                                if(userResponse != null){
-                                  //cria a VnSentence do usuario e já exibe na tela
-                                  final vnUserResponse = VnGroupSentence(
-                                    name: userPersona.name,
-                                    isPersona: userPersona.isPersona, 
-                                    sentence: userResponse,
-                                  );
-                                  //salva no formatted log
-                                  _vnChatLog.add(vnUserResponse);
-                                  //atualiza o vn sprite e sentence
-                                  currentVnSentences.vnGroupSentences.clear();
-                                  currentVnSentences.vnGroupSentences.add(vnUserResponse);
-                                  vnSpriteController.setVnExpressions(currentVnSentences.vnGroupSentences); //TODO
-                                  vnChatBoxController.setVnSentences(currentVnSentences.vnGroupSentences);
-                                  botResponseReady.value = false;
-
-                                  //cria o openaimessagemodel do usuario para enviar para a IA
-                                  final openAIUserResponse = OpenAIChatCompletionChoiceMessageModel(
-                                    role: OpenAIChatMessageRole.user,
-                                    content: [
-                                      OpenAIChatCompletionChoiceMessageContentItemModel.text(userResponse)
-                                    ]
-                                  );
-                                  //salva no openaichatlog
-                                  _openAIChatLog.add(openAIUserResponse);
-                                  //espera a resposta da ia
-                                  var openAIBotResponse = await sendAndWaitReply(appSettings);
-                                  if(openAIBotResponse.choices[0].message.content?.first.text != null){
-                                    //formatar a mensagem da IA para sentences e salvar no formatted chat log
-                                    _vnBotReply = createVNSentencesFromOpenAIMessage(openAIBotResponse); //possivel pau
-                                    _vnChatLog.addAll(_vnBotReply!.vnGroupSentences);
-                                    //salvar a mensagem da IA no openaichatlog
-                                    _openAIChatLog.add(openAIBotResponse.choices[0].message);
-
-                                    //salvar a mensagem do usuario e da IA no banco de dados
-                                    final userVnMessage = VnGroupMessage(
-                                      chatId: widget.chatId, 
-                                      isPersona: true, 
-                                      content: userResponse, 
-                                      timestamp: DateTime.now()
-                                    );
-
-                                    final charVnMessage = VnGroupMessage(
-                                      chatId: widget.chatId,
-                                      isPersona: false,
-                                      content: openAIBotResponse.choices[0].message.content!.first.text!,
-                                      timestamp: DateTime.now()
-                                    );
-                                    await locator<MessageRepository>().sendVnGroupMessage(userVnMessage);
-                                    await locator<MessageRepository>().sendVnGroupMessage(charVnMessage);
-                                    _chatInputController.clear();
-                                    botResponseReady.value = true;
-                                  }
-                                }
-                              } on FormatException {
-                                //desfaça as alterações em ambos os logs
-                                _vnChatLog.removeLast();
-                                _openAIChatLog.removeLast();
-                                //refaça a vnSentence com a última mensagem da IA no banco
-                                currentVnSentences = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
-                                vnSpriteController.setVnExpressions(currentVnSentences.vnGroupSentences); //TODO
-                                vnChatBoxController.setVnSentences(currentVnSentences.vnGroupSentences);
-                                botResponseReady.value = null;
-                                SnackbarService.showSnackbar("Invalid JSON, try again.");
-                              }
-                              catch (e){
-                                //desfaça as alterações em ambos os logs
-                                _vnChatLog.removeLast();
-                                _openAIChatLog.removeLast();
-                                //refaça a vnSentence com a última mensagem da IA no banco
-                                currentVnSentences = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
-                                vnSpriteController.setVnExpressions(currentVnSentences.vnGroupSentences); //TODO
-                                vnChatBoxController.setVnSentences(currentVnSentences.vnGroupSentences);
-                                botResponseReady.value = null;
-                                SnackbarService.showSnackbar("Woops! The AI messed up the format. Reply again.", duration: 3, showCloseIcon: true);
-                              }
-                            },
-                            icon: const Icon(Icons.messenger, color: Colors.white,),
-                            child: Stack(
-                              children: [
-                                Text(
-                                  "Reply", 
-                                  style: TextStyle(
-                                    fontSize: 16, 
-                                    foreground: Paint()
-                                    ..style = PaintingStyle.stroke
-                                    ..strokeWidth = 4
-                                    ..color = Colors.black,
-                                  ),
-                                ),
-                                const Text(
-                                  "Reply",
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              ]
-                            ),
+                          return FutureIconButton(
+                            onPressed: _sendUserReply,
+                            icon: const Icon(Icons.messenger, color: Colors.white, size:16),
                           );
                         }
                         else{
@@ -859,7 +783,102 @@ EXAMPLE JSON OUTPUT:
     );
   }
 
+  /// Opens the reply bottom sheet and, when the user sends a message, sends it
+  /// to the AI, stores both messages in the database and prepares the new
+  /// response for display. Used by the "Reply" button and by the single-tap
+  /// shortcut on the chat screen when it is the user's turn to reply.
+  Future<void> _sendUserReply() async {
+    if(_isReplySheetOpen) return;
+    _isReplySheetOpen = true;
+    try{
+      lastVnSentences = currentVnSentences;
+      final userResponse = await _abrirBottomSheet(context);
+      if(userResponse != null){
+        //cria a VnSentence do usuario e já exibe na tela
+        final vnUserResponse = VnGroupSentence(
+          name: userPersona.name,
+          isPersona: userPersona.isPersona, 
+          sentence: userResponse,
+        );
+        //salva no formatted log
+        _vnChatLog.add(vnUserResponse);
+        //atualiza o vn sprite e sentence
+        currentVnSentences.vnGroupSentences.clear();
+        currentVnSentences.vnGroupSentences.add(vnUserResponse);
+        vnSpriteController.setVnExpressions(currentVnSentences.vnGroupSentences); //TODO
+        vnChatBoxController.setVnSentences(currentVnSentences.vnGroupSentences);
+        botResponseReady.value = false;
+
+        //cria o openaimessagemodel do usuario para enviar para a IA
+        final openAIUserResponse = OpenAIChatCompletionChoiceMessageModel(
+          role: OpenAIChatMessageRole.user,
+          content: [
+            OpenAIChatCompletionChoiceMessageContentItemModel.text(userResponse)
+          ]
+        );
+        //salva no openaichatlog
+        _openAIChatLog.add(openAIUserResponse);
+        //espera a resposta da ia
+        var openAIBotResponse = await sendAndWaitReply(appSettings);
+        if(openAIBotResponse.choices[0].message.content?.first.text != null){
+          //formatar a mensagem da IA para sentences e salvar no formatted chat log
+          _vnBotReply = createVNSentencesFromOpenAIMessage(openAIBotResponse); //possivel pau
+          _vnChatLog.addAll(_vnBotReply!.vnGroupSentences);
+          //salvar a mensagem da IA no openaichatlog
+          _openAIChatLog.add(openAIBotResponse.choices[0].message);
+
+          //salvar a mensagem do usuario e da IA no banco de dados
+          final userVnMessage = VnGroupMessage(
+            chatId: widget.chatId, 
+            isPersona: true, 
+            content: userResponse, 
+            timestamp: DateTime.now()
+          );
+
+          final charVnMessage = VnGroupMessage(
+            chatId: widget.chatId,
+            isPersona: false,
+            content: openAIBotResponse.choices[0].message.content!.first.text!,
+            timestamp: DateTime.now()
+          );
+          await locator<MessageRepository>().sendVnGroupMessage(userVnMessage);
+          await locator<MessageRepository>().sendVnGroupMessage(charVnMessage);
+          _chatInputController.clear();
+          botResponseReady.value = true;
+        }
+      }
+    } on FormatException {
+      //desfaça as alterações em ambos os logs
+      _vnChatLog.removeLast();
+      _openAIChatLog.removeLast();
+      //refaça a vnSentence com a última mensagem da IA no banco
+      currentVnSentences = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
+      vnSpriteController.setVnExpressions(currentVnSentences.vnGroupSentences);
+      vnChatBoxController.setVnSentences(currentVnSentences.vnGroupSentences);
+      botResponseReady.value = null;
+      SnackbarService.showSnackbar("Invalid JSON, try again.");
+    }
+    catch (e){
+      //desfaça as alterações em ambos os logs
+      _vnChatLog.removeLast();
+      _openAIChatLog.removeLast();
+      //refaça a vnSentence com a última mensagem da IA no banco
+      currentVnSentences = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
+      vnSpriteController.setVnExpressions(currentVnSentences.vnGroupSentences);
+      vnChatBoxController.setVnSentences(currentVnSentences.vnGroupSentences);
+      botResponseReady.value = null;
+      SnackbarService.showSnackbar("Woops! The AI messed up the format. Reply again.", duration: 3, showCloseIcon: true);
+    }
+    finally {
+      _isReplySheetOpen = false;
+    }
+  }
+
   void _handleTap() {
+    //Todos os comandos de gesto são ignorados enquanto o log ou o bottom
+    //sheet de resposta estiverem abertos.
+    if(_isLogOpen || _isReplySheetOpen) return;
+
     //se há texto em streaming, mostre o texto inteiro imediatamente.
     if(vnChatBoxController.isStreaming){
       vnChatBoxController.stopTypewriterAndShowFull();
@@ -869,25 +888,31 @@ EXAMPLE JSON OUTPUT:
     //verifica qual mensagem está na tela primeiro, do personagem ou do usuário?
     bool isPersonaSentencesOnDisplay = currentVnSentences.isSentencesFromPersona();
     if(isPersonaSentencesOnDisplay){
-      //se tiver uma mensagem do bot pronta para disparo, mostre ela
+      //se a IA já respondeu, um toque revela a nova mensagem.
       if(botResponseReady.value == true){
         currentVnSentences.vnGroupSentences.clear();
         currentVnSentences.vnGroupSentences.addAll(_vnBotReply!.vnGroupSentences);
         vnSpriteController.setVnExpressions(currentVnSentences.vnGroupSentences); //TODO
         vnChatBoxController.setVnSentences(currentVnSentences.vnGroupSentences);
         botResponseReady.value = null;
-        return;
       }
-      //se o bot ainda está processando as novas sentenças (botResponseReady.value == false), faça nada
-      //botResponseReady.value == null seria um comportamento anormal aqui, se isso acontecer verifique o código
+      //se a IA ainda está processando (botResponseReady.value == false),
+      //um toque não faz nada.
+      return;
     }
-    //se as sentenças em display for do personagem
+    //uma mensagem do personagem está na tela.
     else{
       if(botResponseReady.value == null){
-        _nextSentence();
-        return;
+        //se chegou ao fim da mensagem do personagem, é a vez do usuário:
+        //um toque abre o bottom sheet de resposta.
+        if(vnChatBoxController.currentIndex >= currentVnSentences.vnGroupSentences.length - 1){
+          _sendUserReply();
+        }
+        //senão, avança para a próxima sentença.
+        else{
+          _nextSentence();
+        }
       }
-      //botResponseReady.value == true ou false seria um comportamento anormal nessa parte, se isso acontecer verifique o código
     }
   }
 
@@ -897,7 +922,9 @@ EXAMPLE JSON OUTPUT:
   }
 
   Future openLog() async{
-    Navigator.push(
+    if(_isLogOpen) return;
+    _isLogOpen = true;
+    await Navigator.push(
       context,
       PageRouteBuilder(
         //Impede que a tela por baixo seja descartada ou escondida
@@ -913,6 +940,7 @@ EXAMPLE JSON OUTPUT:
         }
       )
     );
+    _isLogOpen = false;
   }
 
   Future<String?> _abrirBottomSheet(BuildContext context) async{
