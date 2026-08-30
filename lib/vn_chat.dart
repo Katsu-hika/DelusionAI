@@ -9,9 +9,6 @@ import 'package:chatia_proj/materials/animated_icon.dart';
 import 'package:chatia_proj/materials/chat_log.dart';
 import 'package:chatia_proj/materials/custom_text_button.dart';
 import 'package:chatia_proj/materials/error_page.dart';
-import 'package:chatia_proj/materials/future_button.dart';
-import 'package:chatia_proj/materials/future_outlined_button.dart';
-import 'package:chatia_proj/materials/streaming_markup_parser.dart';
 import 'package:chatia_proj/materials/vn_character_sprite.dart';
 import 'package:chatia_proj/materials/vn_chatbox.dart';
 import 'package:chatia_proj/models/character.dart';
@@ -374,7 +371,16 @@ EXAMPLE JSON OUTPUT:
         .replaceAll("<USER>", userPersona.name)
         .replaceAll("{{user}}", userPersona.name);
       promptBuffer.write("$formattedCharacterDescription\n");
-    } 
+    }
+    if(character.exampleDialogue != null && character.exampleDialogue!.isNotEmpty){
+      promptBuffer.write("Example of dialogue from ${character.name} (use it only to understand their mannerisms and speech style):\n");
+      String formattedCharacterDialogue = character.exampleDialogue!
+        .replaceAll("<BOT>", character.name)
+        .replaceAll("{{char}}", character.name)
+        .replaceAll("<USER>", userPersona.name)
+        .replaceAll("{{user}}", userPersona.name);
+      promptBuffer.write("$formattedCharacterDialogue\n");
+    }
     //close character tag
     promptBuffer.write('</characters>\n');
     //open persona tag
@@ -451,8 +457,7 @@ EXAMPLE JSON OUTPUT:
             character = chatlog.characters.firstWhere((char) => char.isPersona == false);
             expressions = vnChatState!.expressions ?? [];
             backgroundImgPath = vnChatState!.backgroundImgPath;
-            print(backgroundImgPath ?? "nada");
-
+            print("passou aqui");
           //popula a openaichatlog e o _vnChatLog com as mensagens do BD
           }
           if(_openAIChatLog.isEmpty){
@@ -460,11 +465,13 @@ EXAMPLE JSON OUTPUT:
               vnSystemPrompt, 
               chatlog.vnMessages
             );
+            print("passou aqui2");
           }
           if(_vnChatLog.isEmpty){
             _vnChatLog = createVNChatLog(
               chatlog.vnMessages
             );
+            print("passou aqui3");
           }
           //pega a última mensagem e cria vnsentences
           if(vnSentencesDisplay.vnSentences.isEmpty){

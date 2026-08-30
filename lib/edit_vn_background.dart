@@ -4,7 +4,6 @@ import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/materials/custom_text_button.dart';
 import 'package:chatia_proj/materials/error_page.dart';
 import 'package:chatia_proj/materials/future_button.dart';
-import 'package:chatia_proj/materials/profile_photo_select.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
 import 'package:chatia_proj/repository/alternate_greetings_repository.dart';
 import 'package:flutter/material.dart';

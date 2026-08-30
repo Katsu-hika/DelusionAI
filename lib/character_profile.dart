@@ -8,7 +8,6 @@ import 'package:chatia_proj/materials/custom_text_button.dart';
 import 'package:chatia_proj/materials/future_button.dart';
 import 'package:chatia_proj/materials/error_page.dart';
 import 'package:chatia_proj/materials/expandable_container.dart';
-import 'package:chatia_proj/materials/tag_field.dart';
 import 'package:chatia_proj/models/character.dart';
 import 'package:chatia_proj/models/chat.dart';
 import 'package:chatia_proj/repository/character_repository.dart';
@@ -392,36 +391,4 @@ class _CharacterProfilePageState extends State<CharacterProfilePage> {
       }
     );
   }
-
-  
-  Future<String?> _continueOrStartNewChat() async {
-    final String? choice = await showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Continue Chat?'),
-          content: const Text('You have a recent chat with this character. Continue or create a new one?'),
-          actions: [
-            // Continuar
-            TextButton(
-              onPressed: () {
-                locator<GoRouter>().pop("continue");
-              },
-              child: const Text('Continue'),
-            ),
-            // Criar
-            TextButton(
-              onPressed: () {
-                locator<GoRouter>().pop("create");
-              },
-              child: const Text('Create New'),
-            ),
-          ],
-        );
-      },
-    );
-    return choice;
-  }
 }
-
-

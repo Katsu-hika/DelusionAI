@@ -1,4 +1,5 @@
 import 'package:chatia_proj/database/database.dart';
+import 'package:chatia_proj/models/vn_group_message.dart';
 import 'package:chatia_proj/models/vn_message.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart' show debugPrint;
@@ -70,4 +71,21 @@ class MessageRepository {
           ..where((m) => m.id.equals(messageId)))
         .go();
   }
+
+
+  /////////// Group methods ////////////////
+  ///Save a vn message for group chat
+  Future<int> sendVnGroupMessage(VnGroupMessage vnMessage) async {
+    late int messageId;
+    await db.transaction(() async {
+      messageId = await db.into(db.vnGroupMessages).insert(vnMessage.toCompanion());
+
+      // Keep Chat.lastMessage current
+      await (db.update(db.chats)..where((c) => c.id.equals(vnMessage.chatId)))
+          .write(ChatsCompanion(lastMessage: Value(DateTime.now())));
+    });
+    return messageId;
+  }
+
+
 }

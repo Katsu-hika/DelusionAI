@@ -4,6 +4,7 @@ import 'package:chatia_proj/repository/appsettings_repository.dart';
 import 'package:chatia_proj/repository/character_repository.dart';
 import 'package:chatia_proj/repository/characters_tag_repository.dart';
 import 'package:chatia_proj/repository/chat_repository.dart';
+import 'package:chatia_proj/repository/group_repository.dart';
 import 'package:chatia_proj/repository/message_repository.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -19,5 +20,6 @@ void setupLocator() {
   locator.registerLazySingleton<CharacterRepository>(() => CharacterRepository());
   locator.registerLazySingleton<CharacterTagsRepository>(() => CharacterTagsRepository());
   locator.registerLazySingleton<AlternateGreetingsRepository>(() => AlternateGreetingsRepository());
+  locator.registerLazySingleton<GroupRepository>(() => GroupRepository());
   locator.registerLazySingleton<GoRouter>(() => createRouter());
 }

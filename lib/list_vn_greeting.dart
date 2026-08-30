@@ -7,7 +7,6 @@ import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/materials/custom_text_button.dart';
 import 'package:chatia_proj/materials/error_page.dart';
-import 'package:chatia_proj/materials/future_icon_button.dart';
 import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
 import 'package:chatia_proj/models/vn_message.dart';

@@ -10,7 +10,6 @@ import 'package:chatia_proj/materials/future_button.dart';
 import 'package:chatia_proj/materials/future_icon_button.dart';
 import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/repository/alternate_greetings_repository.dart';
-import 'package:chatia_proj/repository/character_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';

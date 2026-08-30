@@ -8,9 +8,10 @@ class Chat {
   final int vnScenarioId;
   final DateTime createdAt;
   final DateTime lastMessage;
+  final int? groupId;
 
   Chat({
-    this.id, required this.type, required this.name, required this.vnScenarioId, required this.createdAt, required this.lastMessage
+    this.id, required this.type, required this.name, required this.vnScenarioId, required this.createdAt, required this.lastMessage, this.groupId
   });
 }
 
@@ -22,7 +23,8 @@ extension ChatExtension on Chat{
       name: Value(name),
       vnScenarioId: Value(vnScenarioId),
       createdAt: Value(createdAt),
-      lastMessage: Value(lastMessage)
+      lastMessage: Value(lastMessage),
+      groupId: groupId == null ? const Value.absent() : Value(groupId!),
     );
   }
 }
