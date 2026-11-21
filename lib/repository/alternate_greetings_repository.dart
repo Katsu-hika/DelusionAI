@@ -6,6 +6,7 @@ import 'package:chatia_proj/models/group_expression.dart';
 import 'package:chatia_proj/models/group_visual_novel_greeting.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
 import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
+import 'package:flutter/foundation.dart' show debugPrint;
 
 class AlternateGreetingsRepository {
   final AppDatabase db = database;
@@ -30,8 +31,7 @@ class AlternateGreetingsRepository {
   /// Delete a visual novel greeting
   Future<void> deleteVisualNovelGreeting(int id) async{
     //precisamos deletar todos os arquivos de expressions primeiro
-    await deleteVnExpressions(id, false);
-    await deleteVnExpressions(id, true);
+    await deleteAllVnExpressions(id);
     //deleta também a background
     final vnscenario = await getVisualNovelGreeting(id);
     if(vnscenario?.backgroundImgPath != null)
@@ -51,62 +51,126 @@ class AlternateGreetingsRepository {
     return await db.into(db.visualNovelScenarios).insert(vnGreeting.toCompanion());
   }
 
-  /// Update all expressions from a vn scenario
-  Future<void> updateVnExpressionsSimple(int vnScenarioId, List<ExpressionModel> newExpressions, bool nude) async {
-  // Uma transação garante que se algo falhar, nada muda, e o RxStream só dispara 1 vez
-  await db.transaction(() async {
-    // 1. Deleta TODAS as expressões atuais desta vn
-    await (db.delete(db.expressions)
-          ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.nude.equals(nude)))
-        .go();
+  /// Update all expressions from a vn scenario sheet
+  Future<void> updateVnExpressionsSimple(int vnScenarioId, List<ExpressionModel> newExpressions, int sheet) async {
+    // Guarda as expressões antigas para remover os arquivos que não são mais usados.
+    final List<ExpressionModel> oldExpressions = await getExpressions(vnScenarioId, sheet: sheet);
 
-    // 2. Se a nova lista não estiver vazia, insere todo mundo em lote (batch)
-    if (newExpressions.isNotEmpty) {
-      await db.batch((batch) {
-        batch.insertAll(
-          db.expressions,
-          newExpressions.map((expression) => ExpressionsCompanion.insert(
-            name: expression.name,
-            meaning: expression.meaning,
-            vnScenarioId: vnScenarioId,
-            expressionImgPath: expression.expressionImgPath,
-            nude: Value(expression.nude),
-          )).toList(),
-        );
-      });
-    }
-  });
-  }
+    // Uma transação garante que se algo falhar, nada muda, e o RxStream só dispara 1 vez
+    await db.transaction(() async {
+      // 1. Deleta TODAS as expressões atuais desta vn nesta sheet
+      await (db.delete(db.expressions)
+            ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.sheet.equals(sheet)))
+          .go();
 
-  /// Get all expressions from a VN
-  Future<List<ExpressionModel>> getExpressions(int vnScenarioId) async{
-    return (db.select(db.expressions)
-      ..where((e) => e.vnScenarioId.equals(vnScenarioId)))
-      .get();
-  }
+      // 2. Se a nova lista não estiver vazia, insere todo mundo em lote (batch)
+      if (newExpressions.isNotEmpty) {
+        await db.batch((batch) {
+          batch.insertAll(
+            db.expressions,
+            newExpressions.map((expression) => ExpressionsCompanion.insert(
+              name: expression.name,
+              meaning: expression.meaning,
+              vnScenarioId: vnScenarioId,
+              expressionImgPath: expression.expressionImgPath,
+              // Mantém a coluna legada em sincronia com a sheet 2 (NSFW).
+              nude: Value(expression.sheet == 2),
+              sheet: Value(expression.sheet),
+            )).toList(),
+          );
+        });
+      }
+    });
 
-  /// Watch all expressions from a VN
-  Stream<List<ExpressionModel>> watchExpressions(int vnScenarioId){
-    return (db.select(db.expressions)
-      ..where((e) => e.vnScenarioId.equals(vnScenarioId)))
-      .watch();
-  }
-
-  Future<void> deleteVnExpressions(int vnScenarioId, bool nude) async {
-    //deleta os arquivos de expressão no aparelho
-    final List<ExpressionModel> vnExpressions = await getExpressions(vnScenarioId);
-    for(var expression in vnExpressions){
-      if(expression.nude != nude){
+    // 3. Remove arquivos antigos que não são mais referenciados por nenhuma
+    // expressão (inclusive expressões de grupos, que reutilizam os paths).
+    final Set<String> newPaths = newExpressions
+        .map((expression) => expression.expressionImgPath)
+        .toSet();
+    for (final ExpressionModel oldExpression in oldExpressions) {
+      if (newPaths.contains(oldExpression.expressionImgPath)) {
         continue;
       }
-      final expressionFile = File(expression.expressionImgPath);
+      await _deleteExpressionFileIfUnreferenced(oldExpression.expressionImgPath);
+    }
+  }
+
+  /// Get all expressions from a VN. Optionally filter by expression sheet.
+  Future<List<ExpressionModel>> getExpressions(int vnScenarioId, {int? sheet}) async{
+    final query = db.select(db.expressions)
+      ..where((e) => e.vnScenarioId.equals(vnScenarioId));
+    if (sheet != null) {
+      query.where((e) => e.sheet.equals(sheet));
+    }
+    return query.get();
+  }
+
+  /// Watch all expressions from a VN. Optionally filter by expression sheet.
+  Stream<List<ExpressionModel>> watchExpressions(int vnScenarioId, {int? sheet}){
+    final query = db.select(db.expressions)
+      ..where((e) => e.vnScenarioId.equals(vnScenarioId));
+    if (sheet != null) {
+      query.where((e) => e.sheet.equals(sheet));
+    }
+    return query.watch();
+  }
+
+  /// Delete every expression of one sheet and its files (when unreferenced).
+  Future<void> deleteVnExpressions(int vnScenarioId, int sheet) async {
+    final List<ExpressionModel> vnExpressions = await getExpressions(
+      vnScenarioId,
+      sheet: sheet,
+    );
+    await (db.delete(db.expressions)
+      ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.sheet.equals(sheet))).go();
+
+    for (final ExpressionModel expression in vnExpressions) {
+      await _deleteExpressionFileIfUnreferenced(expression.expressionImgPath);
+    }
+  }
+
+  /// Delete every expression sheet of a scenario and its files.
+  Future<void> deleteAllVnExpressions(int vnScenarioId) async {
+    final List<ExpressionModel> vnExpressions = await getExpressions(vnScenarioId);
+    await (db.delete(db.expressions)
+      ..where((e) => e.vnScenarioId.equals(vnScenarioId))).go();
+
+    for (final ExpressionModel expression in vnExpressions) {
+      await _deleteExpressionFileIfUnreferenced(expression.expressionImgPath);
+    }
+  }
+
+  /// Deletes an expression image from the device only when no remaining
+  /// character or group expression points to it.
+  Future<void> _deleteExpressionFileIfUnreferenced(String path) async {
+    if (path.isEmpty) {
+      return;
+    }
+    try {
+      final characterReference = await (db.select(db.expressions)
+            ..where((e) => e.expressionImgPath.equals(path))
+            ..limit(1))
+          .getSingleOrNull();
+      if (characterReference != null) {
+        return;
+      }
+
+      final groupReference = await (db.select(db.groupExpressions)
+            ..where((e) => e.expressionImgPath.equals(path))
+            ..limit(1))
+          .getSingleOrNull();
+      if (groupReference != null) {
+        return;
+      }
+
+      final File expressionFile = File(path);
       if (await expressionFile.exists()) {
-        //deleta a antiga imagem
         await expressionFile.delete();
       }
+    } catch (e) {
+      // A missing/unreadable file must never break a database operation.
+      debugPrint('Could not delete expression file $path: $e');
     }
-    await (db.delete(db.expressions)
-      ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.nude.equals(nude))).go();
   }
 
   Future<void> updateVisualNovel(VisualNovelScenarioModel vnscenario) async {
@@ -163,19 +227,22 @@ class AlternateGreetingsRepository {
   }
 
   /// Get all group expressions
-  Future<List<GroupExpressionModel>> getGroupExpressions(int vnScenarioId) async{
-    return (db.select(db.groupExpressions)
-      ..where((e) => e.vnScenarioId.equals(vnScenarioId)))
-      .get();
+  Future<List<GroupExpressionModel>> getGroupExpressions(int vnScenarioId, {int? sheet}) async{
+    final query = db.select(db.groupExpressions)
+      ..where((e) => e.vnScenarioId.equals(vnScenarioId));
+    if (sheet != null) {
+      query.where((e) => e.sheet.equals(sheet));
+    }
+    return query.get();
   }
 
   /// Update all expressions from a group vn
-  Future<void> updateGroupVnExpressionsSimple(int vnScenarioId, List<GroupExpressionModel> newExpressions, bool nude) async {
+  Future<void> updateGroupVnExpressionsSimple(int vnScenarioId, List<GroupExpressionModel> newExpressions, int sheet) async {
   // Uma transação garante que se algo falhar, nada muda, e o RxStream só dispara 1 vez
   await db.transaction(() async {
     // 1. Deleta TODAS as expressões atuais desta vn
     await (db.delete(db.groupExpressions)
-          ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.nude.equals(nude)))
+          ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.sheet.equals(sheet)))
         .go();
 
     // 2. Se a nova lista não estiver vazia, insere todo mundo em lote (batch)

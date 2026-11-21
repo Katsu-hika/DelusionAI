@@ -3424,6 +3424,16 @@ class $ExpressionsTable extends Expressions
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _sheetMeta = const VerificationMeta('sheet');
+  @override
+  late final GeneratedColumn<int> sheet = GeneratedColumn<int>(
+    'sheet',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   static const VerificationMeta _expressionImgPathMeta = const VerificationMeta(
     'expressionImgPath',
   );
@@ -3443,6 +3453,7 @@ class $ExpressionsTable extends Expressions
     meaning,
     vnScenarioId,
     nude,
+    sheet,
     expressionImgPath,
   ];
   @override
@@ -3493,6 +3504,12 @@ class $ExpressionsTable extends Expressions
         nude.isAcceptableOrUnknown(data['nude']!, _nudeMeta),
       );
     }
+    if (data.containsKey('sheet')) {
+      context.handle(
+        _sheetMeta,
+        sheet.isAcceptableOrUnknown(data['sheet']!, _sheetMeta),
+      );
+    }
     if (data.containsKey('expression_img_path')) {
       context.handle(
         _expressionImgPathMeta,
@@ -3533,6 +3550,10 @@ class $ExpressionsTable extends Expressions
         DriftSqlType.string,
         data['${effectivePrefix}expression_img_path'],
       )!,
+      sheet: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sheet'],
+      )!,
       nude: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}nude'],
@@ -3552,6 +3573,7 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
   final Value<String> meaning;
   final Value<int> vnScenarioId;
   final Value<bool> nude;
+  final Value<int> sheet;
   final Value<String> expressionImgPath;
   const ExpressionsCompanion({
     this.id = const Value.absent(),
@@ -3559,6 +3581,7 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
     this.meaning = const Value.absent(),
     this.vnScenarioId = const Value.absent(),
     this.nude = const Value.absent(),
+    this.sheet = const Value.absent(),
     this.expressionImgPath = const Value.absent(),
   });
   ExpressionsCompanion.insert({
@@ -3567,6 +3590,7 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
     required String meaning,
     required int vnScenarioId,
     this.nude = const Value.absent(),
+    this.sheet = const Value.absent(),
     required String expressionImgPath,
   }) : name = Value(name),
        meaning = Value(meaning),
@@ -3578,6 +3602,7 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
     Expression<String>? meaning,
     Expression<int>? vnScenarioId,
     Expression<bool>? nude,
+    Expression<int>? sheet,
     Expression<String>? expressionImgPath,
   }) {
     return RawValuesInsertable({
@@ -3586,6 +3611,7 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
       if (meaning != null) 'meaning': meaning,
       if (vnScenarioId != null) 'vn_scenario_id': vnScenarioId,
       if (nude != null) 'nude': nude,
+      if (sheet != null) 'sheet': sheet,
       if (expressionImgPath != null) 'expression_img_path': expressionImgPath,
     });
   }
@@ -3596,6 +3622,7 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
     Value<String>? meaning,
     Value<int>? vnScenarioId,
     Value<bool>? nude,
+    Value<int>? sheet,
     Value<String>? expressionImgPath,
   }) {
     return ExpressionsCompanion(
@@ -3604,6 +3631,7 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
       meaning: meaning ?? this.meaning,
       vnScenarioId: vnScenarioId ?? this.vnScenarioId,
       nude: nude ?? this.nude,
+      sheet: sheet ?? this.sheet,
       expressionImgPath: expressionImgPath ?? this.expressionImgPath,
     );
   }
@@ -3626,6 +3654,9 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
     if (nude.present) {
       map['nude'] = Variable<bool>(nude.value);
     }
+    if (sheet.present) {
+      map['sheet'] = Variable<int>(sheet.value);
+    }
     if (expressionImgPath.present) {
       map['expression_img_path'] = Variable<String>(expressionImgPath.value);
     }
@@ -3640,6 +3671,7 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
           ..write('meaning: $meaning, ')
           ..write('vnScenarioId: $vnScenarioId, ')
           ..write('nude: $nude, ')
+          ..write('sheet: $sheet, ')
           ..write('expressionImgPath: $expressionImgPath')
           ..write(')'))
         .toString();
@@ -9217,6 +9249,7 @@ typedef $$ExpressionsTableCreateCompanionBuilder =
       required String meaning,
       required int vnScenarioId,
       Value<bool> nude,
+      Value<int> sheet,
       required String expressionImgPath,
     });
 typedef $$ExpressionsTableUpdateCompanionBuilder =
@@ -9226,6 +9259,7 @@ typedef $$ExpressionsTableUpdateCompanionBuilder =
       Value<String> meaning,
       Value<int> vnScenarioId,
       Value<bool> nude,
+      Value<int> sheet,
       Value<String> expressionImgPath,
     });
 
@@ -9282,6 +9316,11 @@ class $$ExpressionsTableFilterComposer
 
   ColumnFilters<bool> get nude => $composableBuilder(
     column: $table.nude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sheet => $composableBuilder(
+    column: $table.sheet,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9343,6 +9382,11 @@ class $$ExpressionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get sheet => $composableBuilder(
+    column: $table.sheet,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get expressionImgPath => $composableBuilder(
     column: $table.expressionImgPath,
     builder: (column) => ColumnOrderings(column),
@@ -9393,6 +9437,9 @@ class $$ExpressionsTableAnnotationComposer
 
   GeneratedColumn<bool> get nude =>
       $composableBuilder(column: $table.nude, builder: (column) => column);
+
+  GeneratedColumn<int> get sheet =>
+      $composableBuilder(column: $table.sheet, builder: (column) => column);
 
   GeneratedColumn<String> get expressionImgPath => $composableBuilder(
     column: $table.expressionImgPath,
@@ -9457,6 +9504,7 @@ class $$ExpressionsTableTableManager
                 Value<String> meaning = const Value.absent(),
                 Value<int> vnScenarioId = const Value.absent(),
                 Value<bool> nude = const Value.absent(),
+                Value<int> sheet = const Value.absent(),
                 Value<String> expressionImgPath = const Value.absent(),
               }) => ExpressionsCompanion(
                 id: id,
@@ -9464,6 +9512,7 @@ class $$ExpressionsTableTableManager
                 meaning: meaning,
                 vnScenarioId: vnScenarioId,
                 nude: nude,
+                sheet: sheet,
                 expressionImgPath: expressionImgPath,
               ),
           createCompanionCallback:
@@ -9473,6 +9522,7 @@ class $$ExpressionsTableTableManager
                 required String meaning,
                 required int vnScenarioId,
                 Value<bool> nude = const Value.absent(),
+                Value<int> sheet = const Value.absent(),
                 required String expressionImgPath,
               }) => ExpressionsCompanion.insert(
                 id: id,
@@ -9480,6 +9530,7 @@ class $$ExpressionsTableTableManager
                 meaning: meaning,
                 vnScenarioId: vnScenarioId,
                 nude: nude,
+                sheet: sheet,
                 expressionImgPath: expressionImgPath,
               ),
           withReferenceMapper: (p0) => p0

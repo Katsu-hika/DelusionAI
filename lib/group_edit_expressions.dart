@@ -128,7 +128,8 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
   List<ExpressionModel> _orderedExpressions(List<ExpressionModel> expressions) {
     final byName = <String, ExpressionModel>{};
     for (final expression in expressions) {
-      if (!expression.nude) {
+      // Group scenarios keep using the standard set (sheet 1).
+      if (expression.sheet == 1) {
         byName[expression.name] = expression;
       }
     }
@@ -191,7 +192,8 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
   ) {
     final result = <GroupExpressionModel>[];
     for (final expression in expressions) {
-      if (expression.nude) {
+      // Group scenarios keep using the standard set (sheet 1).
+      if (expression.sheet != 1) {
         continue;
       }
       result.add(

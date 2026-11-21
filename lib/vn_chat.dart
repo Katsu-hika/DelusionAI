@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:chatia_proj/core/expression_sheets.dart';
 import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/database/database.dart' show AppSetting;
 import 'package:chatia_proj/materials/animated_icon.dart';
 import 'package:chatia_proj/materials/chat_log.dart';
 import 'package:chatia_proj/materials/chat_style_editor.dart';
-import 'package:chatia_proj/materials/custom_text_button.dart';
 import 'package:chatia_proj/materials/error_page.dart';
 import 'package:chatia_proj/materials/streaming_markup_parser.dart';
 import 'package:chatia_proj/materials/future_icon_button.dart';
@@ -46,9 +46,9 @@ class VnSentence{
 
 class VnDisplay{
   final List<VnSentence> vnSentences;
-  final bool nude;
+  final int sheet;
 
-  VnDisplay({required this.vnSentences, required this.nude});
+  VnDisplay({required this.vnSentences, required this.sheet});
 
   String getCharacterName(){
     return vnSentences.first.name;
@@ -61,12 +61,12 @@ class VnDisplay{
 
 class ExpressionSettings{
   final bool enable;
-  final bool nude;
+  final int sheet;
 
-  ExpressionSettings({required this.enable, required this.nude});
+  ExpressionSettings({required this.enable, required this.sheet});
 
-  ExpressionSettings copyWith({bool? enable, bool? nude}){
-    return ExpressionSettings(enable: enable ?? this.enable, nude: nude ?? this.nude);
+  ExpressionSettings copyWith({bool? enable, int? sheet}){
+    return ExpressionSettings(enable: enable ?? this.enable, sheet: sheet ?? this.sheet);
   }
 }
 
@@ -114,7 +114,7 @@ class _VnChatPageState extends State<VnChatPage> {
   List<VnSentence> _vnChatLog = List.empty(growable: true);
 
   //toggle expressions sprites
-  ValueNotifier<ExpressionSettings> enableExpressions = ValueNotifier(ExpressionSettings(enable: true, nude: false));
+  ValueNotifier<ExpressionSettings> enableExpressions = ValueNotifier(ExpressionSettings(enable: true, sheet: 1));
 
   //notify listeners when AI response is ready. 
   //Null means there is no AI response being processed. 
@@ -127,11 +127,11 @@ class _VnChatPageState extends State<VnChatPage> {
 
   //Current VN Sentences being displayed
   //List<VnSentence> vnSentencesDisplay = [];
-  VnDisplay vnSentencesDisplay = VnDisplay(vnSentences: [], nude: false);
+  VnDisplay vnSentencesDisplay = VnDisplay(vnSentences: [], sheet: 1);
 
   //Previous VN sentences that wasb eing displayed
   //List<VnSentence> oldVnSentencesDisplay = [];
-  VnDisplay oldVnSentencesDisplay = VnDisplay(vnSentences: [], nude: false);
+  VnDisplay oldVnSentencesDisplay = VnDisplay(vnSentences: [], sheet: 1);
 
   //Controllers for both sprite expressions and sentences
   final vnSpriteController = VnCharacterSpriteController();
@@ -145,6 +145,7 @@ class _VnChatPageState extends State<VnChatPage> {
   late Character character;
   late VnChatLog chatlog;
   late List<ExpressionModel> expressions;
+  List<int> _availableSheets = const [];
   late String? backgroundImgPath;
 
   //register the future bot response
@@ -297,7 +298,7 @@ EXAMPLE JSON OUTPUT:
           sequenceList = decodedJson['vn_sequence'];
           // 4. Converte cada item da lista em um objeto VnSentence
           for(var sequence in sequenceList){
-            final expression = expressions.where((expression) => expression.name == sequence['expression'] && expression.nude == enableExpressions.value.nude).firstOrNull;
+            final expression = expressions.where((expression) => expression.name == sequence['expression'] && expression.sheet == enableExpressions.value.sheet).firstOrNull;
             vnChatLog.add(
               VnSentence(
                 name: character.name,
@@ -317,7 +318,7 @@ EXAMPLE JSON OUTPUT:
   }
 
   VnDisplay createVNSentencesFromOpenAIMessage(Character character, OpenAIChatCompletionModel openAIMessage){
-    VnDisplay vnSentences = VnDisplay(vnSentences: List.empty(growable: true), nude: enableExpressions.value.nude);
+    VnDisplay vnSentences = VnDisplay(vnSentences: List.empty(growable: true), sheet: enableExpressions.value.sheet);
     
     String? jsonString = openAIMessage.choices[0].message.content?.first.text;
     if(jsonString != null){
@@ -330,7 +331,7 @@ EXAMPLE JSON OUTPUT:
         for(var sequence in sequenceList){
           ExpressionModel? expression;
           if(sequence['expression'] != "none"){
-            expression = expressions.where((expression) => expression.name == sequence['expression'] && expression.nude == enableExpressions.value.nude).firstOrNull;
+            expression = expressions.where((expression) => expression.name == sequence['expression'] && expression.sheet == enableExpressions.value.sheet).firstOrNull;
           }
           vnSentences.vnSentences.add(
             VnSentence(
@@ -351,7 +352,7 @@ EXAMPLE JSON OUTPUT:
   }
 
   VnDisplay createVNSentencesFromMessage(String vnMessageContent){
-    VnDisplay vnLastSentences = VnDisplay(vnSentences: List.empty(growable: true), nude: enableExpressions.value.nude);
+    VnDisplay vnLastSentences = VnDisplay(vnSentences: List.empty(growable: true), sheet: enableExpressions.value.sheet);
     final formattedContent = vnMessageContent
       .replaceAll("<BOT>", character.name)
       .replaceAll("{{char}}", character.name)
@@ -368,7 +369,7 @@ EXAMPLE JSON OUTPUT:
       for(var sequence in sequenceList){
         ExpressionModel? expression;
         if(sequence['expression'] != "none"){
-          expression = expressions.where((expression) => expression.name == sequence['expression'] && expression.nude == enableExpressions.value.nude).firstOrNull;
+          expression = expressions.where((expression) => expression.name == sequence['expression'] && expression.sheet == enableExpressions.value.sheet).firstOrNull;
         }
         vnLastSentences.vnSentences.add(
           VnSentence(
@@ -500,6 +501,21 @@ EXAMPLE JSON OUTPUT:
             userPersona = chatlog.characters.firstWhere((user) => user.isPersona == true);
             character = chatlog.characters.firstWhere((char) => char.isPersona == false);
             expressions = vnChatState!.expressions ?? [];
+            _availableSheets = expressions
+                .map((expression) => expression.sheet)
+                .where((sheet) => sheet >= 1 && sheet <= kMaxExpressionSheets)
+                .toSet()
+                .toList()
+              ..sort();
+            // Prefer sheet 1; if it was not uploaded, use the lowest available.
+            final int defaultSheet = _availableSheets.contains(1)
+                ? 1
+                : (_availableSheets.isNotEmpty ? _availableSheets.first : 1);
+            if (enableExpressions.value.sheet != defaultSheet) {
+              enableExpressions.value = enableExpressions.value.copyWith(
+                sheet: defaultSheet,
+              );
+            }
             backgroundImgPath = vnChatState!.backgroundImgPath;
             _chatStyle = CustomTextStyle(
               baseTextColor: appSettings.chatBaseTextColor,
@@ -622,8 +638,52 @@ EXAMPLE JSON OUTPUT:
     }
   }
 
-  /// Drawer menu with the chat options. The nude and thinking mode options
-  /// are checkboxes: nude is unchecked by default, thinking mode checked.
+  /// Lets the user pick which uploaded expression sheet is used for sprites.
+  Future<void> _pickExpressionSheet() async {
+    if (_availableSheets.isEmpty) {
+      SnackbarService.showSnackbar("No expression sheets were uploaded.");
+      return;
+    }
+    if (vnSentencesDisplay.vnSentences.isNotEmpty &&
+        vnSentencesDisplay.vnSentences.first.isPersona) {
+      SnackbarService.showSnackbar(
+        "Wait for the character to finish replying before changing the expression sheet.",
+      );
+      return;
+    }
+
+    final int? selected = await showDialog<int>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Expression Sheet'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: _availableSheets.map((int sheet) {
+                final bool isCurrent = sheet == enableExpressions.value.sheet;
+                return ListTile(
+                  leading: Icon(
+                    isCurrent ? Icons.check_circle : Icons.layers_outlined,
+                  ),
+                  title: Text(expressionSheetLabel(sheet)),
+                  onTap: () => Navigator.pop(context, sheet),
+                );
+              }).toList(),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selected == null || selected == enableExpressions.value.sheet) {
+      return;
+    }
+    enableExpressions.value = enableExpressions.value.copyWith(sheet: selected);
+  }
+
+  /// Drawer menu with the chat options.
   Widget _buildDrawer(){
     return Drawer(
       backgroundColor: const Color.fromARGB(180, 0, 0, 0),
@@ -659,18 +719,23 @@ EXAMPLE JSON OUTPUT:
             ValueListenableBuilder<ExpressionSettings>(
               valueListenable: enableExpressions,
               builder: (context, value, _) {
-                return CheckboxListTile(
-                  value: value.nude,
-                  title: const Text('Nude', style: TextStyle(color: Colors.white)),
-                  secondary: const Icon(Icons.visibility_outlined, color: Colors.white),
-                  onChanged: (checked) {
-                    if(!vnSentencesDisplay.vnSentences.first.isPersona){
-                      enableExpressions.value = enableExpressions.value.copyWith(nude: checked ?? false);
-                    }
-                    else{
-                      SnackbarService.showSnackbar("Wait for the character to finish replying before toggling nude.");
-                    }
-                  },
+                final bool hasSheets = _availableSheets.isNotEmpty;
+                return ListTile(
+                  leading: const Icon(Icons.layers_outlined, color: Colors.white),
+                  title: const Text('Expression Sheet', style: TextStyle(color: Colors.white)),
+                  subtitle: Text(
+                    hasSheets
+                        ? expressionSheetLabel(value.sheet)
+                        : 'No expression sheets uploaded',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  enabled: hasSheets,
+                  onTap: hasSheets
+                      ? () {
+                          Navigator.pop(context); //fecha o drawer
+                          _pickExpressionSheet();
+                        }
+                      : null,
                 );
               },
             ),
@@ -781,15 +846,15 @@ EXAMPLE JSON OUTPUT:
               valueListenable: enableExpressions, 
               builder: (context, value, _){
                 if(value.enable){
-                  if(value.nude != vnSentencesDisplay.nude){
+                  if(value.sheet != vnSentencesDisplay.sheet){
                     int index = vnSpriteController.currentIndex;
-                    //recria o vndisplay com as expressões nude ou non nude
+                    //recria o vndisplay com as expressões da sheet selecionada
                     vnSentencesDisplay = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
                     vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
                     //atualiza sozinho
                     vnSpriteController.changeImageIndex(index);
                   }
-                  //refaz a vn expressions atual com nude
+                  //refaz a vn expressions atual com a sheet selecionada
                   //return SafeArea(
                     return Align(
                       alignment: Alignment.bottomCenter,
