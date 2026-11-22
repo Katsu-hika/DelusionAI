@@ -82,10 +82,6 @@ class _GroupListVnGreetingPageState extends State<GroupListVnGreetingPage> {
                             child: Text("Edit Expressions"),
                           ),
                           const PopupMenuItem<String>(
-                            value: 'edit expressions nude',
-                            child: Text("Edit Expressions NSFW"),
-                          ),
-                          const PopupMenuItem<String>(
                             value: 'delete visual novel',
                             child: Text("Delete Visual Novel Scenario", style: TextStyle(color: Colors.red),)
                           )
@@ -99,9 +95,6 @@ class _GroupListVnGreetingPageState extends State<GroupListVnGreetingPage> {
                           }
                           if(value == 'edit expressions'){
                             return locator<GoRouter>().go("/groups/${widget.groupId}/visualnovelgreetings/expressions/${vnGreetings[index].id!}");
-                          }
-                          if(value == 'edit expressions nude'){
-                            return locator<GoRouter>().go("/groups/${widget.groupId}/visualnovelgreetings/expressionsnude/${vnGreetings[index].id!}");
                           }
                           if(value == 'delete visual novel'){
                             return confirmDelete(vnGreetings[index].id!);
@@ -189,7 +182,7 @@ class _GroupListVnGreetingPageState extends State<GroupListVnGreetingPage> {
             TextButton(
               onPressed: () async{
                 try{
-                  await locator<AlternateGreetingsRepository>().deleteVisualNovelGreeting(vnScenarioId);
+                  await locator<AlternateGreetingsRepository>().deleteGroupVisualNovelGreeting(vnScenarioId);
                   if(context.mounted) Navigator.of(context).pop();
                   return SnackbarService.showSnackbar("Visual Novel removed.");
                 } 

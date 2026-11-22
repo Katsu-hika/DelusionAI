@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:chatia_proj/core/expression_sheets.dart';
 import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/materials/character_tile.dart';
@@ -8,7 +9,6 @@ import 'package:chatia_proj/materials/error_page.dart';
 import 'package:chatia_proj/models/character.dart';
 import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/models/group_expression.dart';
-import 'package:chatia_proj/models/group_model.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
 import 'package:chatia_proj/repository/alternate_greetings_repository.dart';
 import 'package:chatia_proj/repository/character_repository.dart';
@@ -18,10 +18,12 @@ import 'package:flutter/material.dart';
 class GroupEditExpressionsPage extends StatefulWidget {
   final int groupId;
   final int vnScenarioId;
+  final int initialSheet;
   const GroupEditExpressionsPage({
     super.key,
     required this.groupId,
     required this.vnScenarioId,
+    this.initialSheet = 1,
   });
 
   @override
@@ -45,7 +47,8 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
   final _CharacterExpressionsController _character2Controller =
       _CharacterExpressionsController();
 
-  GroupModel? _group;
+  late int _selectedSheet;
+
   Character? _character1;
   Character? _character2;
   bool _loading = true;
@@ -54,6 +57,11 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
   @override
   void initState() {
     super.initState();
+    _selectedSheet = widget.initialSheet < 1
+        ? 1
+        : widget.initialSheet > kMaxExpressionSheets
+            ? kMaxExpressionSheets
+            : widget.initialSheet;
     _loadData();
   }
 
@@ -80,7 +88,6 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
 
       if (!mounted) return;
       setState(() {
-        _group = group;
         _character1 = character1;
         _character2 = character2;
         _character1Controller.scenarios = scenarios1;
@@ -125,11 +132,11 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
     }
   }
 
-  List<ExpressionModel> _orderedExpressions(List<ExpressionModel> expressions) {
+  List<ExpressionModel> _orderedExpressions(List<ExpressionModel> expressions, int sheet) {
     final byName = <String, ExpressionModel>{};
     for (final expression in expressions) {
-      // Group scenarios keep using the standard set (sheet 1).
-      if (expression.sheet == 1) {
+      // Only the selected expression sheet is copied into the group scenario.
+      if (expression.sheet == sheet) {
         byName[expression.name] = expression;
       }
     }
@@ -166,15 +173,15 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
           .getExpressions(scenario2Id);
 
       final groupExpressions = <GroupExpressionModel>[
-        ..._buildGroupExpressions(expressions1, character1.id!),
-        ..._buildGroupExpressions(expressions2, character2.id!),
+        ..._buildGroupExpressions(expressions1, character1.id!, _selectedSheet),
+        ..._buildGroupExpressions(expressions2, character2.id!, _selectedSheet),
       ];
 
       await locator<AlternateGreetingsRepository>()
           .updateGroupVnExpressionsSimple(
         widget.vnScenarioId,
         groupExpressions,
-        false,
+        _selectedSheet,
       );
       SnackbarService.showSnackbar('Group expressions saved.');
       print("expressions saved = \n");
@@ -189,11 +196,12 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
   List<GroupExpressionModel> _buildGroupExpressions(
     List<ExpressionModel> expressions,
     int characterId,
+    int sheet,
   ) {
     final result = <GroupExpressionModel>[];
     for (final expression in expressions) {
-      // Group scenarios keep using the standard set (sheet 1).
-      if (expression.sheet != 1) {
+      // Only the selected expression sheet is copied into the group scenario.
+      if (expression.sheet != sheet) {
         continue;
       }
       result.add(
@@ -203,7 +211,7 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
           vnScenarioId: widget.vnScenarioId,
           characterId: characterId,
           expressionImgPath: expression.expressionImgPath,
-          nude: false,
+          sheet: sheet,
         ),
       );
     }
@@ -243,6 +251,37 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
       length: 2,
       child: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: InputDecorator(
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                labelText: "Expression Sheet",
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  value: _selectedSheet,
+                  isExpanded: true,
+                  items: List<DropdownMenuItem<int>>.generate(
+                    kMaxExpressionSheets,
+                    (int index) {
+                      final int sheet = index + 1;
+                      return DropdownMenuItem<int>(
+                        value: sheet,
+                        child: Text(expressionSheetLabel(sheet)),
+                      );
+                    },
+                  ),
+                  onChanged: (int? sheet) {
+                    if (sheet == null) return;
+                    setState(() {
+                      _selectedSheet = sheet;
+                    });
+                  },
+                ),
+              ),
+            ),
+          ),
           TabBar(
             tabs: [
               Tab(text: name1),
@@ -319,7 +358,7 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
           Wrap(
             spacing: 12,
             runSpacing: 12,
-            children: _orderedExpressions(controller.expressions)
+            children: _orderedExpressions(controller.expressions, _selectedSheet)
                 .map((expression) {
               return Column(
                 mainAxisSize: MainAxisSize.min,

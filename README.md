@@ -40,3 +40,5 @@ matched by name:
 `expressionssheet3.zip` are also accepted. Missing sheets are simply skipped,
 so a package may contain only Sheet 1, only Sheets 1 and 2, or any combination
 up to Sheet 10.
+
+Group visual novels use the same sheet system. In the group expression editor, choose a sheet and save it to copy that sheet from each character scenario into the group scenario.

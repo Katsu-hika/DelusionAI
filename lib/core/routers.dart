@@ -14,7 +14,6 @@ import 'package:chatia_proj/edit_vn_background.dart';
 import 'package:chatia_proj/edit_vn_greeting.dart';
 import 'package:chatia_proj/group_create_vn_chat.dart';
 import 'package:chatia_proj/group_edit_expressions.dart';
-import 'package:chatia_proj/group_edit_expressions2.dart';
 import 'package:chatia_proj/group_edit_vn_background.dart';
 import 'package:chatia_proj/group_edit_vn_greeting.dart';
 import 'package:chatia_proj/import_visual_novel_greeting.dart';
@@ -126,9 +125,10 @@ GoRouter createRouter(){
                   builder: (context, state){
                     final groupId = state.pathParameters['groupId']!;
                     final greetingId = state.pathParameters['greetingId']!;
-                    return GroupEditExpressionsNudePage(
+                    return GroupEditExpressionsPage(
                       groupId: int.parse(groupId),
                       vnScenarioId: int.parse(greetingId),
+                      initialSheet: 2,
                     );
                   }
                 ),

@@ -226,7 +226,15 @@ class AlternateGreetingsRepository {
     }
   }
 
-  /// Get all group expressions
+
+  /// Returns a future of all visual novel greetings from group
+  Future<List<GroupVisualNovelScenarioModel>> getAllVisualNovelGreetingsFromGroup(int groupId) async{
+    return (db.select(db.groupVisualNovelScenarios)
+      ..where((vg) => vg.groupId.equals(groupId))).get();
+  }
+
+
+  /// Get all group expressions. Optionally filter by expression sheet.
   Future<List<GroupExpressionModel>> getGroupExpressions(int vnScenarioId, {int? sheet}) async{
     final query = db.select(db.groupExpressions)
       ..where((e) => e.vnScenarioId.equals(vnScenarioId));
@@ -236,37 +244,75 @@ class AlternateGreetingsRepository {
     return query.get();
   }
 
-  /// Update all expressions from a group vn
+  /// Update all expressions from a group vn sheet.
   Future<void> updateGroupVnExpressionsSimple(int vnScenarioId, List<GroupExpressionModel> newExpressions, int sheet) async {
-  // Uma transação garante que se algo falhar, nada muda, e o RxStream só dispara 1 vez
-  await db.transaction(() async {
-    // 1. Deleta TODAS as expressões atuais desta vn
-    await (db.delete(db.groupExpressions)
-          ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.sheet.equals(sheet)))
-        .go();
+    final List<GroupExpressionModel> oldExpressions = await getGroupExpressions(vnScenarioId, sheet: sheet);
 
-    // 2. Se a nova lista não estiver vazia, insere todo mundo em lote (batch)
-    if (newExpressions.isNotEmpty) {
-      await db.batch((batch) {
-        batch.insertAll(
-          db.groupExpressions,
-          newExpressions.map((expression) => GroupExpressionsCompanion.insert(
-            name: expression.name,
-            meaning: expression.meaning,
-            vnScenarioId: vnScenarioId,
-            characterId: expression.characterId,
-            expressionImgPath: expression.expressionImgPath,
-            nude: Value(expression.nude),
-          )).toList(),
-        );
-      });
+    await db.transaction(() async {
+      await (db.delete(db.groupExpressions)
+            ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.sheet.equals(sheet)))
+          .go();
+
+      if (newExpressions.isNotEmpty) {
+        await db.batch((batch) {
+          batch.insertAll(
+            db.groupExpressions,
+            newExpressions.map((expression) => GroupExpressionsCompanion.insert(
+              name: expression.name,
+              meaning: expression.meaning,
+              vnScenarioId: vnScenarioId,
+              characterId: expression.characterId,
+              expressionImgPath: expression.expressionImgPath,
+              nude: Value(expression.sheet == 2),
+              sheet: Value(expression.sheet),
+            )).toList(),
+          );
+        });
+      }
+    });
+
+    final Set<String> newPaths = newExpressions
+        .map((expression) => expression.expressionImgPath)
+        .toSet();
+    for (final GroupExpressionModel oldExpression in oldExpressions) {
+      if (newPaths.contains(oldExpression.expressionImgPath)) {
+        continue;
+      }
+      await _deleteExpressionFileIfUnreferenced(oldExpression.expressionImgPath);
     }
-  });
   }
 
-  /// Returns a future of all visual novel greetings from group
-  Future<List<GroupVisualNovelScenarioModel>> getAllVisualNovelGreetingsFromGroup(int groupId) async{
-    return (db.select(db.groupVisualNovelScenarios)
-      ..where((vg) => vg.groupId.equals(groupId))).get();
+  /// Delete every group expression of one sheet.
+  Future<void> deleteGroupVnExpressions(int vnScenarioId, int sheet) async {
+    final List<GroupExpressionModel> rows = await getGroupExpressions(vnScenarioId, sheet: sheet);
+    await (db.delete(db.groupExpressions)
+      ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.sheet.equals(sheet))).go();
+    for (final GroupExpressionModel expression in rows) {
+      await _deleteExpressionFileIfUnreferenced(expression.expressionImgPath);
+    }
+  }
+
+  /// Delete every group expression of a scenario.
+  Future<void> deleteAllGroupVnExpressions(int vnScenarioId) async {
+    final List<GroupExpressionModel> rows = await getGroupExpressions(vnScenarioId);
+    await (db.delete(db.groupExpressions)
+      ..where((e) => e.vnScenarioId.equals(vnScenarioId))).go();
+    for (final GroupExpressionModel expression in rows) {
+      await _deleteExpressionFileIfUnreferenced(expression.expressionImgPath);
+    }
+  }
+
+  /// Delete a group visual novel scenario, its expressions and background.
+  Future<void> deleteGroupVisualNovelGreeting(int id) async {
+    await deleteAllGroupVnExpressions(id);
+    final groupScenario = await getGroupVisualNovelGreeting(id);
+    if (groupScenario?.backgroundImgPath != null) {
+      final File backgroundFile = File(groupScenario!.backgroundImgPath!);
+      if (await backgroundFile.exists()) {
+        await backgroundFile.delete();
+      }
+    }
+    await (db.delete(db.groupVisualNovelScenarios)
+      ..where((gvn) => gvn.id.equals(id))).go();
   }
 }

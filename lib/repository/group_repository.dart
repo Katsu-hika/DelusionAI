@@ -39,7 +39,7 @@ class GroupRepository {
     //delete all visual novel from the character
     final vnscenarios = await locator<AlternateGreetingsRepository>().getAllVisualNovelGreetingsFromGroup(groupId);
     for(var vnscenario in vnscenarios){
-      await locator<AlternateGreetingsRepository>().deleteVisualNovelGreeting(vnscenario.id!);
+      await locator<AlternateGreetingsRepository>().deleteGroupVisualNovelGreeting(vnscenario.id!);
     }
     //then delete the group
     return (db.delete(db.groups)
