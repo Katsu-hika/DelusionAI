@@ -42,3 +42,9 @@ so a package may contain only Sheet 1, only Sheets 1 and 2, or any combination
 up to Sheet 10.
 
 Group visual novels use the same sheet system. In the group expression editor, choose a sheet and save it to copy that sheet from each character scenario into the group scenario.
+
+## OpenRouter Models and Providers
+
+When the OpenRouter API profile is selected, use **Browse OpenRouter Models** to search the model catalog by name, id or description. After choosing a model, the **Provider** dropdown lists every provider that serves that model.
+
+Selecting a provider whitelists only that provider for requests (`provider.only` with `allow_fallbacks: false`). Selecting **Auto** omits provider routing so OpenRouter chooses automatically.

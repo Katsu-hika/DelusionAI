@@ -1,3 +1,4 @@
+import 'package:chatia_proj/core/openrouter.dart';
 import 'package:dart_openai/dart_openai.dart';
 import 'package:flutter/material.dart' show debugPrint;
 
@@ -5,6 +6,7 @@ class ApiSettings {
   final String apiUrl;
   final String apiKey;
   final String modelId;
+  final String? provider;
   bool connected;
 
   ApiSettings({
@@ -12,6 +14,7 @@ class ApiSettings {
     required this.apiKey,
     required this.modelId,
     required this.connected,
+    this.provider,
   });
 
   ({String apiUrl, String apiKey, String modelId, bool connected}) getCurrentSettings(){
@@ -22,6 +25,13 @@ class ApiSettings {
     OpenAI.baseUrl = apiUrl;
     OpenAI.apiKey = apiKey;
     try{
+      final Map<String, dynamic> extraParams = <String, dynamic>{};
+      if (isOpenRouterApiUrl(apiUrl)) {
+        final Map<String, dynamic>? routing = openRouterProviderRouting(provider);
+        if (routing != null) {
+          extraParams["provider"] = routing;
+        }
+      }
       if(apiUrl == "https://api.deepseek.com"){
         await OpenAI.instance.model.list();
         connected = true;
@@ -31,6 +41,7 @@ class ApiSettings {
         await OpenAI.instance.chat.create(
           model: modelId, 
           maxTokens: 1,
+          extraParams: extraParams.isEmpty ? null : extraParams,
           messages: [
             OpenAIChatCompletionChoiceMessageModel(
               content: [
