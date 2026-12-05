@@ -6,6 +6,7 @@ import 'package:chatia_proj/models/group_expression.dart';
 import 'package:chatia_proj/models/group_model.dart';
 import 'package:chatia_proj/models/group_visual_novel_greeting.dart';
 import 'package:chatia_proj/models/participant.dart';
+import 'package:chatia_proj/models/cg_scene.dart';
 import 'package:chatia_proj/models/character_tag.dart';
 import 'package:chatia_proj/models/chat.dart';
 import 'package:chatia_proj/models/tag.dart';
@@ -103,6 +104,15 @@ class GroupVisualNovelScenarios extends Table {
   TextColumn get backgroundImgPath => text().nullable()();
 }
 
+@TableIndex(name: 'idx_cg_scene_scenario', columns: {#vnScenarioId})
+@UseRowClass(CgSceneModel)
+class CgScenes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get vnScenarioId => integer().named('vn_scenario_id').references(VisualNovelScenarios, #id, onDelete: KeyAction.cascade)();
+  TextColumn get name => text()();
+  TextColumn get imagePath => text().named('image_path')();
+}
+
 @TableIndex(name: 'idx_expression_scenario', columns: {#vnScenarioId})
 @UseRowClass(ExpressionModel)
 class Expressions extends Table {
@@ -197,6 +207,7 @@ class Groups extends Table{
   Chats,
   Participants,
   VisualNovelScenarios,
+  CgScenes,
   Tags,
   CharacterTags,
   AppSettings,
@@ -214,7 +225,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
 
   //dart run build_runner build
@@ -277,6 +288,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 10) {
             // OpenRouter provider routing selection (empty/null means Auto).
             await addColumnIfNotExists(m, appSettings, appSettings.openrouterProvider);
+          }
+          if (from < 11) {
+            // Static CG images attached to each single-character VN scenario.
+            await m.createTable(cgScenes);
           }
           print("finished update");
         }

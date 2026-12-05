@@ -16,6 +16,7 @@ import 'package:chatia_proj/materials/future_icon_button.dart';
 import 'package:chatia_proj/materials/vn_character_sprite.dart';
 import 'package:chatia_proj/materials/vn_chatbox.dart';
 import 'package:chatia_proj/materials/vn_ui_button.dart';
+import 'package:chatia_proj/models/cg_scene.dart';
 import 'package:chatia_proj/models/character.dart';
 import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/models/vn_chat_state.dart';
@@ -69,6 +70,12 @@ class ExpressionSettings{
   ExpressionSettings copyWith({bool? enable, int? sheet}){
     return ExpressionSettings(enable: enable ?? this.enable, sheet: sheet ?? this.sheet);
   }
+}
+
+class _CgSceneSelection {
+  final CgSceneModel? cgScene;
+
+  const _CgSceneSelection(this.cgScene);
 }
 
 class VnChatPage extends StatefulWidget {
@@ -148,6 +155,11 @@ class _VnChatPageState extends State<VnChatPage> {
   late List<ExpressionModel> expressions;
   List<int> _availableSheets = const [];
   late String? backgroundImgPath;
+
+  //CG scenes are a manually activated static layer above the sprite and below
+  //the text box. Only one can be visible at a time.
+  List<CgSceneModel> cgScenes = const [];
+  CgSceneModel? _activeCgScene;
 
   //register the future bot response
   VnDisplay? _vnBotReply;
@@ -518,6 +530,7 @@ EXAMPLE JSON OUTPUT:
               );
             }
             backgroundImgPath = vnChatState!.backgroundImgPath;
+            cgScenes = vnChatState!.cgScenes ?? [];
             _chatStyle = CustomTextStyle(
               baseTextColor: appSettings.chatBaseTextColor,
               quotedTextColor: appSettings.chatQuoteTextColor,
@@ -684,6 +697,66 @@ EXAMPLE JSON OUTPUT:
     enableExpressions.value = enableExpressions.value.copyWith(sheet: selected);
   }
 
+  /// Lets the user choose which static CG image is visible above the sprite.
+  /// Only one CG can be active at a time; selecting None hides the layer.
+  Future<void> _pickCgScene() async {
+    if (cgScenes.isEmpty) {
+      SnackbarService.showSnackbar(
+        "No CG scenes were created for this visual novel.",
+      );
+      return;
+    }
+
+    final _CgSceneSelection? selection = await showDialog<_CgSceneSelection>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('CG Scene'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                ListTile(
+                  leading: Icon(
+                    _activeCgScene == null
+                        ? Icons.check_circle
+                        : Icons.hide_image_outlined,
+                  ),
+                  title: const Text('None'),
+                  onTap: () => Navigator.pop(
+                    context,
+                    const _CgSceneSelection(null),
+                  ),
+                ),
+                ...cgScenes.map((CgSceneModel cgScene) {
+                  final bool isCurrent = _activeCgScene?.id == cgScene.id;
+                  return ListTile(
+                    leading: Icon(
+                      isCurrent ? Icons.check_circle : Icons.image_outlined,
+                    ),
+                    title: Text(cgScene.name),
+                    onTap: () => Navigator.pop(
+                      context,
+                      _CgSceneSelection(cgScene),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || selection == null) {
+      return;
+    }
+    setState(() {
+      _activeCgScene = selection.cgScene;
+    });
+  }
+
   /// Drawer menu with the chat options.
   Widget _buildDrawer(){
     return Drawer(
@@ -739,6 +812,23 @@ EXAMPLE JSON OUTPUT:
                       : null,
                 );
               },
+            ),
+            ListTile(
+              leading: const Icon(Icons.image_outlined, color: Colors.white),
+              title: const Text('CG Scene', style: TextStyle(color: Colors.white)),
+              subtitle: Text(
+                cgScenes.isEmpty
+                    ? 'No CG scenes uploaded'
+                    : (_activeCgScene?.name ?? 'None'),
+                style: const TextStyle(color: Colors.white70),
+              ),
+              enabled: cgScenes.isNotEmpty,
+              onTap: cgScenes.isEmpty
+                  ? null
+                  : () {
+                      Navigator.pop(context); //fecha o drawer
+                      _pickCgScene();
+                    },
             ),
             const Divider(),
             CheckboxListTile(
@@ -873,6 +963,20 @@ EXAMPLE JSON OUTPUT:
                 }
               }
             ),
+            //camada 2.5, CG estática, fica acima do sprite e abaixo da caixa
+            //de texto. IgnorePointer mantém todos os gestos do chat ativos.
+            if (_activeCgScene != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Image.file(
+                    File(_activeCgScene!.imagePath),
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+              ),
             //camada 3, caixa de texto, atualiza a cada sentence
             SafeArea(
               child: Align(

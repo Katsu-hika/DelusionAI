@@ -1,11 +1,12 @@
 import 'dart:io';
 
 import 'package:chatia_proj/database/database.dart';
+import 'package:chatia_proj/models/cg_scene.dart';
 import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/models/group_expression.dart';
 import 'package:chatia_proj/models/group_visual_novel_greeting.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
-import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, OrderingTerm, Value;
 import 'package:flutter/foundation.dart' show debugPrint;
 
 class AlternateGreetingsRepository {
@@ -32,6 +33,8 @@ class AlternateGreetingsRepository {
   Future<void> deleteVisualNovelGreeting(int id) async{
     //precisamos deletar todos os arquivos de expressions primeiro
     await deleteAllVnExpressions(id);
+    //deleta também as CG scenes e seus arquivos
+    await deleteAllCgScenes(id);
     //deleta também a background
     final vnscenario = await getVisualNovelGreeting(id);
     if(vnscenario?.backgroundImgPath != null)
@@ -170,6 +173,89 @@ class AlternateGreetingsRepository {
     } catch (e) {
       // A missing/unreadable file must never break a database operation.
       debugPrint('Could not delete expression file $path: $e');
+    }
+  }
+
+  ///////////////////// CG scenes /////////////////////
+
+  /// Returns every CG scene of a visual novel scenario in insertion order.
+  Future<List<CgSceneModel>> getCgScenes(int vnScenarioId) async {
+    return (db.select(db.cgScenes)
+          ..where((cg) => cg.vnScenarioId.equals(vnScenarioId))
+          ..orderBy([(cg) => OrderingTerm.asc(cg.id)]))
+        .get();
+  }
+
+  /// Returns one CG scene by id, or null when it no longer exists.
+  Future<CgSceneModel?> getCgScene(int id) async {
+    return await (db.select(db.cgScenes)
+          ..where((cg) => cg.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  /// Saves a new CG scene and returns its generated id.
+  Future<int> saveCgScene(CgSceneModel cgScene) async {
+    return await db.into(db.cgScenes).insert(cgScene.toCompanion());
+  }
+
+  /// Updates a CG scene. When the image path changes, the old image file is
+  /// removed after the database update succeeds.
+  Future<void> updateCgScene(CgSceneModel cgScene) async {
+    if (cgScene.id == null) {
+      throw Exception('A CG scene must have an id to be updated.');
+    }
+    final CgSceneModel? oldCgScene = await getCgScene(cgScene.id!);
+    await db.update(db.cgScenes).replace(cgScene.toCompanion());
+
+    if (oldCgScene != null && oldCgScene.imagePath != cgScene.imagePath) {
+      await _deleteCgSceneFileIfUnreferenced(oldCgScene.imagePath);
+    }
+  }
+
+  /// Deletes one CG scene and its image file when it is not referenced anymore.
+  Future<void> deleteCgScene(int id) async {
+    final CgSceneModel? cgScene = await getCgScene(id);
+    await (db.delete(db.cgScenes)..where((cg) => cg.id.equals(id))).go();
+
+    if (cgScene != null) {
+      await _deleteCgSceneFileIfUnreferenced(cgScene.imagePath);
+    }
+  }
+
+  /// Deletes every CG scene of one scenario and their image files.
+  Future<void> deleteAllCgScenes(int vnScenarioId) async {
+    final List<CgSceneModel> cgScenes = await getCgScenes(vnScenarioId);
+    await (db.delete(db.cgScenes)
+          ..where((cg) => cg.vnScenarioId.equals(vnScenarioId)))
+        .go();
+
+    for (final CgSceneModel cgScene in cgScenes) {
+      await _deleteCgSceneFileIfUnreferenced(cgScene.imagePath);
+    }
+  }
+
+  /// Deletes a CG image from the device only when no remaining CG scene points
+  /// to it.
+  Future<void> _deleteCgSceneFileIfUnreferenced(String path) async {
+    if (path.isEmpty) {
+      return;
+    }
+    try {
+      final CgSceneModel? reference = await (db.select(db.cgScenes)
+            ..where((cg) => cg.imagePath.equals(path))
+            ..limit(1))
+          .getSingleOrNull();
+      if (reference != null) {
+        return;
+      }
+
+      final File cgFile = File(path);
+      if (await cgFile.exists()) {
+        await cgFile.delete();
+      }
+    } catch (e) {
+      // A missing/unreadable file must never break a database operation.
+      debugPrint('Could not delete CG scene file $path: $e');
     }
   }
 

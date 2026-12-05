@@ -39,7 +39,7 @@ class MyApp extends StatelessWidget {
       routerConfig: router,
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: SnackbarService.messengerKey,
-      title: 'ChatIA',
+      title: 'DelusionAI',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       // 3. Define qual tema usar
