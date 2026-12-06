@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:chatia_proj/database/database.dart';
 import 'package:chatia_proj/models/expression.dart';
+import 'package:chatia_proj/models/group_expression.dart';
+import 'package:chatia_proj/models/group_visual_novel_greeting.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
 import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 
@@ -123,5 +125,81 @@ class AlternateGreetingsRepository {
     catch (e) {
       throw Exception("Database communication error: $e");
     }
+  }
+
+  ///////////////////// Group scenarios /////////////////////
+  ///Get vn from group
+  Future<GroupVisualNovelScenarioModel?> getGroupVisualNovelGreeting(int id) async{
+    return await (db.select(db.groupVisualNovelScenarios)..where((gvn) => gvn.id.equals(id))).getSingleOrNull();
+  }
+
+  ///Watch all vn from group
+  Stream<List<GroupVisualNovelScenarioModel>> watchAllVisualNovelGreetingsFromGroup(int groupId){
+    return (db.select(db.groupVisualNovelScenarios)
+      ..where((gvn) => gvn.groupId.equals(groupId))).watch();
+  }
+
+  /// Save a new visual novel greeting
+  Future<int> saveGroupVisualNovelGreeting(GroupVisualNovelScenarioModel vnGreeting) async{
+    return await db.into(db.groupVisualNovelScenarios).insert(vnGreeting.toCompanion());
+  }
+
+  Future<void> updateGroupVisualNovel(GroupVisualNovelScenarioModel groupvnscenario) async {
+    try{
+      //TODO utilizar o getGroupExpressions ao invés de : final expressions = await getExpressions(groupvnscenario.id!);
+      GroupVisualNovelScenarioModel updatedVnScenario = GroupVisualNovelScenarioModel(
+        id: groupvnscenario.id!,
+        groupId: groupvnscenario.groupId, 
+        content: groupvnscenario.content,
+        scenarioSummary: groupvnscenario.scenarioSummary,
+        backgroundImgPath: groupvnscenario.backgroundImgPath,
+        //expressions: expressions, //TODO provavelmente terá que alterar também nos models
+      );
+      await db.update(db.groupVisualNovelScenarios).replace(updatedVnScenario.toCompanion());
+    }
+    catch (e) {
+      throw Exception("Database communication error: $e");
+    }
+  }
+
+  /// Get all group expressions
+  Future<List<GroupExpressionModel>> getGroupExpressions(int vnScenarioId) async{
+    return (db.select(db.groupExpressions)
+      ..where((e) => e.vnScenarioId.equals(vnScenarioId)))
+      .get();
+  }
+
+  /// Update all expressions from a group vn
+  Future<void> updateGroupVnExpressionsSimple(int vnScenarioId, List<GroupExpressionModel> newExpressions, bool nude) async {
+  // Uma transação garante que se algo falhar, nada muda, e o RxStream só dispara 1 vez
+  await db.transaction(() async {
+    // 1. Deleta TODAS as expressões atuais desta vn
+    await (db.delete(db.groupExpressions)
+          ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.nude.equals(nude)))
+        .go();
+
+    // 2. Se a nova lista não estiver vazia, insere todo mundo em lote (batch)
+    if (newExpressions.isNotEmpty) {
+      await db.batch((batch) {
+        batch.insertAll(
+          db.groupExpressions,
+          newExpressions.map((expression) => GroupExpressionsCompanion.insert(
+            name: expression.name,
+            meaning: expression.meaning,
+            vnScenarioId: vnScenarioId,
+            characterId: expression.characterId,
+            expressionImgPath: expression.expressionImgPath,
+            nude: Value(expression.nude),
+          )).toList(),
+        );
+      });
+    }
+  });
+  }
+
+  /// Returns a future of all visual novel greetings from group
+  Future<List<GroupVisualNovelScenarioModel>> getAllVisualNovelGreetingsFromGroup(int groupId) async{
+    return (db.select(db.groupVisualNovelScenarios)
+      ..where((vg) => vg.groupId.equals(groupId))).get();
   }
 }

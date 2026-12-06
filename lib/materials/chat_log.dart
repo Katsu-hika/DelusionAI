@@ -1,6 +1,5 @@
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/materials/streaming_markup_parser.dart';
-import 'package:chatia_proj/models/vn_chatlog.dart';
 import 'package:chatia_proj/vn_chat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

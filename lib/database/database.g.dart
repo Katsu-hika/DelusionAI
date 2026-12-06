@@ -729,6 +729,17 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<int> groupId = GeneratedColumn<int>(
+    'group_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _vnScenarioIdMeta = const VerificationMeta(
     'vnScenarioId',
   );
@@ -770,6 +781,7 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
     id,
     name,
     type,
+    groupId,
     vnScenarioId,
     createdAt,
     lastMessage,
@@ -804,6 +816,12 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
       );
     } else if (isInserting) {
       context.missing(_typeMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
     }
     if (data.containsKey('vn_scenario_id')) {
       context.handle(
@@ -881,6 +899,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
   final Value<int> id;
   final Value<String> name;
   final Value<String> type;
+  final Value<int?> groupId;
   final Value<int> vnScenarioId;
   final Value<DateTime> createdAt;
   final Value<DateTime> lastMessage;
@@ -888,6 +907,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.type = const Value.absent(),
+    this.groupId = const Value.absent(),
     this.vnScenarioId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.lastMessage = const Value.absent(),
@@ -896,6 +916,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     this.id = const Value.absent(),
     required String name,
     required String type,
+    this.groupId = const Value.absent(),
     required int vnScenarioId,
     required DateTime createdAt,
     required DateTime lastMessage,
@@ -908,6 +929,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     Expression<int>? id,
     Expression<String>? name,
     Expression<String>? type,
+    Expression<int>? groupId,
     Expression<int>? vnScenarioId,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? lastMessage,
@@ -916,6 +938,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (type != null) 'type': type,
+      if (groupId != null) 'group_id': groupId,
       if (vnScenarioId != null) 'vn_scenario_id': vnScenarioId,
       if (createdAt != null) 'created_at': createdAt,
       if (lastMessage != null) 'last_message': lastMessage,
@@ -926,6 +949,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     Value<int>? id,
     Value<String>? name,
     Value<String>? type,
+    Value<int?>? groupId,
     Value<int>? vnScenarioId,
     Value<DateTime>? createdAt,
     Value<DateTime>? lastMessage,
@@ -934,6 +958,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
       id: id ?? this.id,
       name: name ?? this.name,
       type: type ?? this.type,
+      groupId: groupId ?? this.groupId,
       vnScenarioId: vnScenarioId ?? this.vnScenarioId,
       createdAt: createdAt ?? this.createdAt,
       lastMessage: lastMessage ?? this.lastMessage,
@@ -951,6 +976,9 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     }
     if (type.present) {
       map['type'] = Variable<String>(type.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<int>(groupId.value);
     }
     if (vnScenarioId.present) {
       map['vn_scenario_id'] = Variable<int>(vnScenarioId.value);
@@ -970,6 +998,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('type: $type, ')
+          ..write('groupId: $groupId, ')
           ..write('vnScenarioId: $vnScenarioId, ')
           ..write('createdAt: $createdAt, ')
           ..write('lastMessage: $lastMessage')
@@ -3543,6 +3572,1085 @@ class VnMessagesCompanion extends UpdateCompanion<VnMessage> {
   }
 }
 
+class $GroupsTable extends Groups with TableInfo<$GroupsTable, GroupModel> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _characterId1Meta = const VerificationMeta(
+    'characterId1',
+  );
+  @override
+  late final GeneratedColumn<int> characterId1 = GeneratedColumn<int>(
+    'character_id1',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES characters (id)',
+    ),
+  );
+  static const VerificationMeta _characterId2Meta = const VerificationMeta(
+    'characterId2',
+  );
+  @override
+  late final GeneratedColumn<int> characterId2 = GeneratedColumn<int>(
+    'character_id2',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES characters (id)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, characterId1, characterId2];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'groups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GroupModel> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('character_id1')) {
+      context.handle(
+        _characterId1Meta,
+        characterId1.isAcceptableOrUnknown(
+          data['character_id1']!,
+          _characterId1Meta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_characterId1Meta);
+    }
+    if (data.containsKey('character_id2')) {
+      context.handle(
+        _characterId2Meta,
+        characterId2.isAcceptableOrUnknown(
+          data['character_id2']!,
+          _characterId2Meta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_characterId2Meta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GroupModel map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GroupModel(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      characterId1: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}character_id1'],
+      )!,
+      characterId2: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}character_id2'],
+      )!,
+    );
+  }
+
+  @override
+  $GroupsTable createAlias(String alias) {
+    return $GroupsTable(attachedDatabase, alias);
+  }
+}
+
+class GroupsCompanion extends UpdateCompanion<GroupModel> {
+  final Value<int> id;
+  final Value<String?> name;
+  final Value<int> characterId1;
+  final Value<int> characterId2;
+  const GroupsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.characterId1 = const Value.absent(),
+    this.characterId2 = const Value.absent(),
+  });
+  GroupsCompanion.insert({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    required int characterId1,
+    required int characterId2,
+  }) : characterId1 = Value(characterId1),
+       characterId2 = Value(characterId2);
+  static Insertable<GroupModel> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? characterId1,
+    Expression<int>? characterId2,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (characterId1 != null) 'character_id1': characterId1,
+      if (characterId2 != null) 'character_id2': characterId2,
+    });
+  }
+
+  GroupsCompanion copyWith({
+    Value<int>? id,
+    Value<String?>? name,
+    Value<int>? characterId1,
+    Value<int>? characterId2,
+  }) {
+    return GroupsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      characterId1: characterId1 ?? this.characterId1,
+      characterId2: characterId2 ?? this.characterId2,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (characterId1.present) {
+      map['character_id1'] = Variable<int>(characterId1.value);
+    }
+    if (characterId2.present) {
+      map['character_id2'] = Variable<int>(characterId2.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('characterId1: $characterId1, ')
+          ..write('characterId2: $characterId2')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GroupVisualNovelScenariosTable extends GroupVisualNovelScenarios
+    with
+        TableInfo<
+          $GroupVisualNovelScenariosTable,
+          GroupVisualNovelScenarioModel
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GroupVisualNovelScenariosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<int> groupId = GeneratedColumn<int>(
+    'group_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES "groups" (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scenarioSummaryMeta = const VerificationMeta(
+    'scenarioSummary',
+  );
+  @override
+  late final GeneratedColumn<String> scenarioSummary = GeneratedColumn<String>(
+    'scenario_summary',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _backgroundImgPathMeta = const VerificationMeta(
+    'backgroundImgPath',
+  );
+  @override
+  late final GeneratedColumn<String> backgroundImgPath =
+      GeneratedColumn<String>(
+        'background_img_path',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    groupId,
+    content,
+    scenarioSummary,
+    backgroundImgPath,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'group_visual_novel_scenarios';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GroupVisualNovelScenarioModel> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('scenario_summary')) {
+      context.handle(
+        _scenarioSummaryMeta,
+        scenarioSummary.isAcceptableOrUnknown(
+          data['scenario_summary']!,
+          _scenarioSummaryMeta,
+        ),
+      );
+    }
+    if (data.containsKey('background_img_path')) {
+      context.handle(
+        _backgroundImgPathMeta,
+        backgroundImgPath.isAcceptableOrUnknown(
+          data['background_img_path']!,
+          _backgroundImgPathMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GroupVisualNovelScenarioModel map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GroupVisualNovelScenarioModel(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}group_id'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      scenarioSummary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scenario_summary'],
+      ),
+      backgroundImgPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}background_img_path'],
+      ),
+    );
+  }
+
+  @override
+  $GroupVisualNovelScenariosTable createAlias(String alias) {
+    return $GroupVisualNovelScenariosTable(attachedDatabase, alias);
+  }
+}
+
+class GroupVisualNovelScenariosCompanion
+    extends UpdateCompanion<GroupVisualNovelScenarioModel> {
+  final Value<int> id;
+  final Value<int> groupId;
+  final Value<String> content;
+  final Value<String?> scenarioSummary;
+  final Value<String?> backgroundImgPath;
+  const GroupVisualNovelScenariosCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.content = const Value.absent(),
+    this.scenarioSummary = const Value.absent(),
+    this.backgroundImgPath = const Value.absent(),
+  });
+  GroupVisualNovelScenariosCompanion.insert({
+    this.id = const Value.absent(),
+    required int groupId,
+    required String content,
+    this.scenarioSummary = const Value.absent(),
+    this.backgroundImgPath = const Value.absent(),
+  }) : groupId = Value(groupId),
+       content = Value(content);
+  static Insertable<GroupVisualNovelScenarioModel> custom({
+    Expression<int>? id,
+    Expression<int>? groupId,
+    Expression<String>? content,
+    Expression<String>? scenarioSummary,
+    Expression<String>? backgroundImgPath,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (content != null) 'content': content,
+      if (scenarioSummary != null) 'scenario_summary': scenarioSummary,
+      if (backgroundImgPath != null) 'background_img_path': backgroundImgPath,
+    });
+  }
+
+  GroupVisualNovelScenariosCompanion copyWith({
+    Value<int>? id,
+    Value<int>? groupId,
+    Value<String>? content,
+    Value<String?>? scenarioSummary,
+    Value<String?>? backgroundImgPath,
+  }) {
+    return GroupVisualNovelScenariosCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      content: content ?? this.content,
+      scenarioSummary: scenarioSummary ?? this.scenarioSummary,
+      backgroundImgPath: backgroundImgPath ?? this.backgroundImgPath,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<int>(groupId.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (scenarioSummary.present) {
+      map['scenario_summary'] = Variable<String>(scenarioSummary.value);
+    }
+    if (backgroundImgPath.present) {
+      map['background_img_path'] = Variable<String>(backgroundImgPath.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupVisualNovelScenariosCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('content: $content, ')
+          ..write('scenarioSummary: $scenarioSummary, ')
+          ..write('backgroundImgPath: $backgroundImgPath')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GroupExpressionsTable extends GroupExpressions
+    with TableInfo<$GroupExpressionsTable, GroupExpressionModel> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GroupExpressionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _meaningMeta = const VerificationMeta(
+    'meaning',
+  );
+  @override
+  late final GeneratedColumn<String> meaning = GeneratedColumn<String>(
+    'meaning',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _vnScenarioIdMeta = const VerificationMeta(
+    'vnScenarioId',
+  );
+  @override
+  late final GeneratedColumn<int> vnScenarioId = GeneratedColumn<int>(
+    'vn_scenario_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES group_visual_novel_scenarios (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _characterIdMeta = const VerificationMeta(
+    'characterId',
+  );
+  @override
+  late final GeneratedColumn<int> characterId = GeneratedColumn<int>(
+    'character_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES characters (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nudeMeta = const VerificationMeta('nude');
+  @override
+  late final GeneratedColumn<bool> nude = GeneratedColumn<bool>(
+    'nude',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("nude" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _expressionImgPathMeta = const VerificationMeta(
+    'expressionImgPath',
+  );
+  @override
+  late final GeneratedColumn<String> expressionImgPath =
+      GeneratedColumn<String>(
+        'expression_img_path',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    meaning,
+    vnScenarioId,
+    characterId,
+    nude,
+    expressionImgPath,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'group_expressions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GroupExpressionModel> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('meaning')) {
+      context.handle(
+        _meaningMeta,
+        meaning.isAcceptableOrUnknown(data['meaning']!, _meaningMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_meaningMeta);
+    }
+    if (data.containsKey('vn_scenario_id')) {
+      context.handle(
+        _vnScenarioIdMeta,
+        vnScenarioId.isAcceptableOrUnknown(
+          data['vn_scenario_id']!,
+          _vnScenarioIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_vnScenarioIdMeta);
+    }
+    if (data.containsKey('character_id')) {
+      context.handle(
+        _characterIdMeta,
+        characterId.isAcceptableOrUnknown(
+          data['character_id']!,
+          _characterIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_characterIdMeta);
+    }
+    if (data.containsKey('nude')) {
+      context.handle(
+        _nudeMeta,
+        nude.isAcceptableOrUnknown(data['nude']!, _nudeMeta),
+      );
+    }
+    if (data.containsKey('expression_img_path')) {
+      context.handle(
+        _expressionImgPathMeta,
+        expressionImgPath.isAcceptableOrUnknown(
+          data['expression_img_path']!,
+          _expressionImgPathMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_expressionImgPathMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GroupExpressionModel map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GroupExpressionModel(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      meaning: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meaning'],
+      )!,
+      vnScenarioId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}vn_scenario_id'],
+      )!,
+      characterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}character_id'],
+      )!,
+      expressionImgPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}expression_img_path'],
+      )!,
+      nude: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}nude'],
+      )!,
+    );
+  }
+
+  @override
+  $GroupExpressionsTable createAlias(String alias) {
+    return $GroupExpressionsTable(attachedDatabase, alias);
+  }
+}
+
+class GroupExpressionsCompanion extends UpdateCompanion<GroupExpressionModel> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<String> meaning;
+  final Value<int> vnScenarioId;
+  final Value<int> characterId;
+  final Value<bool> nude;
+  final Value<String> expressionImgPath;
+  const GroupExpressionsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.meaning = const Value.absent(),
+    this.vnScenarioId = const Value.absent(),
+    this.characterId = const Value.absent(),
+    this.nude = const Value.absent(),
+    this.expressionImgPath = const Value.absent(),
+  });
+  GroupExpressionsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required String meaning,
+    required int vnScenarioId,
+    required int characterId,
+    this.nude = const Value.absent(),
+    required String expressionImgPath,
+  }) : name = Value(name),
+       meaning = Value(meaning),
+       vnScenarioId = Value(vnScenarioId),
+       characterId = Value(characterId),
+       expressionImgPath = Value(expressionImgPath);
+  static Insertable<GroupExpressionModel> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? meaning,
+    Expression<int>? vnScenarioId,
+    Expression<int>? characterId,
+    Expression<bool>? nude,
+    Expression<String>? expressionImgPath,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (meaning != null) 'meaning': meaning,
+      if (vnScenarioId != null) 'vn_scenario_id': vnScenarioId,
+      if (characterId != null) 'character_id': characterId,
+      if (nude != null) 'nude': nude,
+      if (expressionImgPath != null) 'expression_img_path': expressionImgPath,
+    });
+  }
+
+  GroupExpressionsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<String>? meaning,
+    Value<int>? vnScenarioId,
+    Value<int>? characterId,
+    Value<bool>? nude,
+    Value<String>? expressionImgPath,
+  }) {
+    return GroupExpressionsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      meaning: meaning ?? this.meaning,
+      vnScenarioId: vnScenarioId ?? this.vnScenarioId,
+      characterId: characterId ?? this.characterId,
+      nude: nude ?? this.nude,
+      expressionImgPath: expressionImgPath ?? this.expressionImgPath,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (meaning.present) {
+      map['meaning'] = Variable<String>(meaning.value);
+    }
+    if (vnScenarioId.present) {
+      map['vn_scenario_id'] = Variable<int>(vnScenarioId.value);
+    }
+    if (characterId.present) {
+      map['character_id'] = Variable<int>(characterId.value);
+    }
+    if (nude.present) {
+      map['nude'] = Variable<bool>(nude.value);
+    }
+    if (expressionImgPath.present) {
+      map['expression_img_path'] = Variable<String>(expressionImgPath.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupExpressionsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('meaning: $meaning, ')
+          ..write('vnScenarioId: $vnScenarioId, ')
+          ..write('characterId: $characterId, ')
+          ..write('nude: $nude, ')
+          ..write('expressionImgPath: $expressionImgPath')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $VnGroupMessagesTable extends VnGroupMessages
+    with TableInfo<$VnGroupMessagesTable, VnGroupMessage> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VnGroupMessagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _chatIdMeta = const VerificationMeta('chatId');
+  @override
+  late final GeneratedColumn<int> chatId = GeneratedColumn<int>(
+    'chat_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES chats (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _isPersonaMeta = const VerificationMeta(
+    'isPersona',
+  );
+  @override
+  late final GeneratedColumn<bool> isPersona = GeneratedColumn<bool>(
+    'is_persona',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_persona" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _timestampMeta = const VerificationMeta(
+    'timestamp',
+  );
+  @override
+  late final GeneratedColumn<DateTime> timestamp = GeneratedColumn<DateTime>(
+    'timestamp',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _expressionMeta = const VerificationMeta(
+    'expression',
+  );
+  @override
+  late final GeneratedColumn<String> expression = GeneratedColumn<String>(
+    'expression',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    chatId,
+    isPersona,
+    content,
+    timestamp,
+    expression,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'vn_group_messages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VnGroupMessage> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('chat_id')) {
+      context.handle(
+        _chatIdMeta,
+        chatId.isAcceptableOrUnknown(data['chat_id']!, _chatIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_chatIdMeta);
+    }
+    if (data.containsKey('is_persona')) {
+      context.handle(
+        _isPersonaMeta,
+        isPersona.isAcceptableOrUnknown(data['is_persona']!, _isPersonaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_isPersonaMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('timestamp')) {
+      context.handle(
+        _timestampMeta,
+        timestamp.isAcceptableOrUnknown(data['timestamp']!, _timestampMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_timestampMeta);
+    }
+    if (data.containsKey('expression')) {
+      context.handle(
+        _expressionMeta,
+        expression.isAcceptableOrUnknown(data['expression']!, _expressionMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  VnGroupMessage map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VnGroupMessage(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      chatId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chat_id'],
+      )!,
+      isPersona: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_persona'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      timestamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}timestamp'],
+      )!,
+      expression: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}expression'],
+      ),
+    );
+  }
+
+  @override
+  $VnGroupMessagesTable createAlias(String alias) {
+    return $VnGroupMessagesTable(attachedDatabase, alias);
+  }
+}
+
+class VnGroupMessagesCompanion extends UpdateCompanion<VnGroupMessage> {
+  final Value<int> id;
+  final Value<int> chatId;
+  final Value<bool> isPersona;
+  final Value<String> content;
+  final Value<DateTime> timestamp;
+  final Value<String?> expression;
+  const VnGroupMessagesCompanion({
+    this.id = const Value.absent(),
+    this.chatId = const Value.absent(),
+    this.isPersona = const Value.absent(),
+    this.content = const Value.absent(),
+    this.timestamp = const Value.absent(),
+    this.expression = const Value.absent(),
+  });
+  VnGroupMessagesCompanion.insert({
+    this.id = const Value.absent(),
+    required int chatId,
+    required bool isPersona,
+    required String content,
+    required DateTime timestamp,
+    this.expression = const Value.absent(),
+  }) : chatId = Value(chatId),
+       isPersona = Value(isPersona),
+       content = Value(content),
+       timestamp = Value(timestamp);
+  static Insertable<VnGroupMessage> custom({
+    Expression<int>? id,
+    Expression<int>? chatId,
+    Expression<bool>? isPersona,
+    Expression<String>? content,
+    Expression<DateTime>? timestamp,
+    Expression<String>? expression,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (chatId != null) 'chat_id': chatId,
+      if (isPersona != null) 'is_persona': isPersona,
+      if (content != null) 'content': content,
+      if (timestamp != null) 'timestamp': timestamp,
+      if (expression != null) 'expression': expression,
+    });
+  }
+
+  VnGroupMessagesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? chatId,
+    Value<bool>? isPersona,
+    Value<String>? content,
+    Value<DateTime>? timestamp,
+    Value<String?>? expression,
+  }) {
+    return VnGroupMessagesCompanion(
+      id: id ?? this.id,
+      chatId: chatId ?? this.chatId,
+      isPersona: isPersona ?? this.isPersona,
+      content: content ?? this.content,
+      timestamp: timestamp ?? this.timestamp,
+      expression: expression ?? this.expression,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (chatId.present) {
+      map['chat_id'] = Variable<int>(chatId.value);
+    }
+    if (isPersona.present) {
+      map['is_persona'] = Variable<bool>(isPersona.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (timestamp.present) {
+      map['timestamp'] = Variable<DateTime>(timestamp.value);
+    }
+    if (expression.present) {
+      map['expression'] = Variable<String>(expression.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VnGroupMessagesCompanion(')
+          ..write('id: $id, ')
+          ..write('chatId: $chatId, ')
+          ..write('isPersona: $isPersona, ')
+          ..write('content: $content, ')
+          ..write('timestamp: $timestamp, ')
+          ..write('expression: $expression')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3556,6 +4664,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final $ExpressionsTable expressions = $ExpressionsTable(this);
   late final $VnMessagesTable vnMessages = $VnMessagesTable(this);
+  late final $GroupsTable groups = $GroupsTable(this);
+  late final $GroupVisualNovelScenariosTable groupVisualNovelScenarios =
+      $GroupVisualNovelScenariosTable(this);
+  late final $GroupExpressionsTable groupExpressions = $GroupExpressionsTable(
+    this,
+  );
+  late final $VnGroupMessagesTable vnGroupMessages = $VnGroupMessagesTable(
+    this,
+  );
   late final Index idxChatScenario = Index(
     'idx_chat_scenario',
     'CREATE INDEX idx_chat_scenario ON chats (vn_scenario_id)',
@@ -3596,6 +4713,30 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_vn_message_sender',
     'CREATE INDEX idx_vn_message_sender ON vn_messages (sender_id)',
   );
+  late final Index idxCharacter1Character = Index(
+    'idx_character1_character',
+    'CREATE INDEX idx_character1_character ON "groups" (character_id1)',
+  );
+  late final Index idxCharacter2Character = Index(
+    'idx_character2_character',
+    'CREATE INDEX idx_character2_character ON "groups" (character_id2)',
+  );
+  late final Index idxGroupVnScenarioGroup = Index(
+    'idx_group_vn_scenario_group',
+    'CREATE INDEX idx_group_vn_scenario_group ON group_visual_novel_scenarios (group_id)',
+  );
+  late final Index idxGroupExpressionScenario = Index(
+    'idx_group_expression_scenario',
+    'CREATE INDEX idx_group_expression_scenario ON group_expressions (vn_scenario_id)',
+  );
+  late final Index idxGroupExpressionCharacter = Index(
+    'idx_group_expression_character',
+    'CREATE INDEX idx_group_expression_character ON group_expressions (character_id)',
+  );
+  late final Index idxVnGroupMessageChat = Index(
+    'idx_vn_group_message_chat',
+    'CREATE INDEX idx_vn_group_message_chat ON vn_group_messages (chat_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3610,6 +4751,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     appSettings,
     expressions,
     vnMessages,
+    groups,
+    groupVisualNovelScenarios,
+    groupExpressions,
+    vnGroupMessages,
     idxChatScenario,
     idxParticipantChat,
     idxParticipantCharacter,
@@ -3620,6 +4765,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxExpressionScenario,
     idxVnMessageChat,
     idxVnMessageSender,
+    idxCharacter1Character,
+    idxCharacter2Character,
+    idxGroupVnScenarioGroup,
+    idxGroupExpressionScenario,
+    idxGroupExpressionCharacter,
+    idxVnGroupMessageChat,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3685,6 +4836,36 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('vn_messages', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'groups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('group_visual_novel_scenarios', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'group_visual_novel_scenarios',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('group_expressions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'characters',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('group_expressions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'chats',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('vn_group_messages', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -3826,6 +5007,29 @@ final class $$CharactersTableReferences
     ).filter((f) => f.senderId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_vnMessagesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$GroupExpressionsTable, List<GroupExpressionModel>>
+  _groupExpressionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.groupExpressions,
+    aliasName: $_aliasNameGenerator(
+      db.characters.id,
+      db.groupExpressions.characterId,
+    ),
+  );
+
+  $$GroupExpressionsTableProcessedTableManager get groupExpressionsRefs {
+    final manager = $$GroupExpressionsTableTableManager(
+      $_db,
+      $_db.groupExpressions,
+    ).filter((f) => f.characterId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _groupExpressionsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4012,6 +5216,31 @@ class $$CharactersTableFilterComposer
           }) => $$VnMessagesTableFilterComposer(
             $db: $db,
             $table: $db.vnMessages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> groupExpressionsRefs(
+    Expression<bool> Function($$GroupExpressionsTableFilterComposer f) f,
+  ) {
+    final $$GroupExpressionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.groupExpressions,
+      getReferencedColumn: (t) => t.characterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GroupExpressionsTableFilterComposer(
+            $db: $db,
+            $table: $db.groupExpressions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4264,6 +5493,31 @@ class $$CharactersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> groupExpressionsRefs<T extends Object>(
+    Expression<T> Function($$GroupExpressionsTableAnnotationComposer a) f,
+  ) {
+    final $$GroupExpressionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.groupExpressions,
+      getReferencedColumn: (t) => t.characterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GroupExpressionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.groupExpressions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$CharactersTableTableManager
@@ -4285,6 +5539,7 @@ class $$CharactersTableTableManager
             bool characterTagsRefs,
             bool appSettingsRefs,
             bool vnMessagesRefs,
+            bool groupExpressionsRefs,
           })
         > {
   $$CharactersTableTableManager(_$AppDatabase db, $CharactersTable table)
@@ -4365,6 +5620,7 @@ class $$CharactersTableTableManager
                 characterTagsRefs = false,
                 appSettingsRefs = false,
                 vnMessagesRefs = false,
+                groupExpressionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -4374,6 +5630,7 @@ class $$CharactersTableTableManager
                     if (characterTagsRefs) db.characterTags,
                     if (appSettingsRefs) db.appSettings,
                     if (vnMessagesRefs) db.vnMessages,
+                    if (groupExpressionsRefs) db.groupExpressions,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -4483,6 +5740,27 @@ class $$CharactersTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (groupExpressionsRefs)
+                        await $_getPrefetchedData<
+                          Character,
+                          $CharactersTable,
+                          GroupExpressionModel
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CharactersTableReferences
+                              ._groupExpressionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CharactersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).groupExpressionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.characterId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -4509,6 +5787,7 @@ typedef $$CharactersTableProcessedTableManager =
         bool characterTagsRefs,
         bool appSettingsRefs,
         bool vnMessagesRefs,
+        bool groupExpressionsRefs,
       })
     >;
 typedef $$VisualNovelScenariosTableCreateCompanionBuilder =
@@ -5057,6 +6336,7 @@ typedef $$ChatsTableCreateCompanionBuilder =
       Value<int> id,
       required String name,
       required String type,
+      Value<int?> groupId,
       required int vnScenarioId,
       required DateTime createdAt,
       required DateTime lastMessage,
@@ -5066,6 +6346,7 @@ typedef $$ChatsTableUpdateCompanionBuilder =
       Value<int> id,
       Value<String> name,
       Value<String> type,
+      Value<int?> groupId,
       Value<int> vnScenarioId,
       Value<DateTime> createdAt,
       Value<DateTime> lastMessage,
@@ -5129,6 +6410,26 @@ final class $$ChatsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$VnGroupMessagesTable, List<VnGroupMessage>>
+  _vnGroupMessagesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.vnGroupMessages,
+    aliasName: $_aliasNameGenerator(db.chats.id, db.vnGroupMessages.chatId),
+  );
+
+  $$VnGroupMessagesTableProcessedTableManager get vnGroupMessagesRefs {
+    final manager = $$VnGroupMessagesTableTableManager(
+      $_db,
+      $_db.vnGroupMessages,
+    ).filter((f) => f.chatId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _vnGroupMessagesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ChatsTableFilterComposer extends Composer<_$AppDatabase, $ChatsTable> {
@@ -5151,6 +6452,11 @@ class $$ChatsTableFilterComposer extends Composer<_$AppDatabase, $ChatsTable> {
 
   ColumnFilters<String> get type => $composableBuilder(
     column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get groupId => $composableBuilder(
+    column: $table.groupId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5236,6 +6542,31 @@ class $$ChatsTableFilterComposer extends Composer<_$AppDatabase, $ChatsTable> {
     );
     return f(composer);
   }
+
+  Expression<bool> vnGroupMessagesRefs(
+    Expression<bool> Function($$VnGroupMessagesTableFilterComposer f) f,
+  ) {
+    final $$VnGroupMessagesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.vnGroupMessages,
+      getReferencedColumn: (t) => t.chatId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$VnGroupMessagesTableFilterComposer(
+            $db: $db,
+            $table: $db.vnGroupMessages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ChatsTableOrderingComposer
@@ -5259,6 +6590,11 @@ class $$ChatsTableOrderingComposer
 
   ColumnOrderings<String> get type => $composableBuilder(
     column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get groupId => $composableBuilder(
+    column: $table.groupId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -5314,6 +6650,9 @@ class $$ChatsTableAnnotationComposer
 
   GeneratedColumn<String> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -5396,6 +6735,31 @@ class $$ChatsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> vnGroupMessagesRefs<T extends Object>(
+    Expression<T> Function($$VnGroupMessagesTableAnnotationComposer a) f,
+  ) {
+    final $$VnGroupMessagesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.vnGroupMessages,
+      getReferencedColumn: (t) => t.chatId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$VnGroupMessagesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.vnGroupMessages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ChatsTableTableManager
@@ -5415,6 +6779,7 @@ class $$ChatsTableTableManager
             bool vnScenarioId,
             bool participantsRefs,
             bool vnMessagesRefs,
+            bool vnGroupMessagesRefs,
           })
         > {
   $$ChatsTableTableManager(_$AppDatabase db, $ChatsTable table)
@@ -5433,6 +6798,7 @@ class $$ChatsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> type = const Value.absent(),
+                Value<int?> groupId = const Value.absent(),
                 Value<int> vnScenarioId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> lastMessage = const Value.absent(),
@@ -5440,6 +6806,7 @@ class $$ChatsTableTableManager
                 id: id,
                 name: name,
                 type: type,
+                groupId: groupId,
                 vnScenarioId: vnScenarioId,
                 createdAt: createdAt,
                 lastMessage: lastMessage,
@@ -5449,6 +6816,7 @@ class $$ChatsTableTableManager
                 Value<int> id = const Value.absent(),
                 required String name,
                 required String type,
+                Value<int?> groupId = const Value.absent(),
                 required int vnScenarioId,
                 required DateTime createdAt,
                 required DateTime lastMessage,
@@ -5456,6 +6824,7 @@ class $$ChatsTableTableManager
                 id: id,
                 name: name,
                 type: type,
+                groupId: groupId,
                 vnScenarioId: vnScenarioId,
                 createdAt: createdAt,
                 lastMessage: lastMessage,
@@ -5471,12 +6840,14 @@ class $$ChatsTableTableManager
                 vnScenarioId = false,
                 participantsRefs = false,
                 vnMessagesRefs = false,
+                vnGroupMessagesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (participantsRefs) db.participants,
                     if (vnMessagesRefs) db.vnMessages,
+                    if (vnGroupMessagesRefs) db.vnGroupMessages,
                   ],
                   addJoins:
                       <
@@ -5550,6 +6921,27 @@ class $$ChatsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (vnGroupMessagesRefs)
+                        await $_getPrefetchedData<
+                          Chat,
+                          $ChatsTable,
+                          VnGroupMessage
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ChatsTableReferences
+                              ._vnGroupMessagesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ChatsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).vnGroupMessagesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.chatId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -5574,6 +6966,7 @@ typedef $$ChatsTableProcessedTableManager =
         bool vnScenarioId,
         bool participantsRefs,
         bool vnMessagesRefs,
+        bool vnGroupMessagesRefs,
       })
     >;
 typedef $$ParticipantsTableCreateCompanionBuilder =
@@ -8054,6 +9447,1752 @@ typedef $$VnMessagesTableProcessedTableManager =
       VnMessage,
       PrefetchHooks Function({bool chatId, bool senderId})
     >;
+typedef $$GroupsTableCreateCompanionBuilder =
+    GroupsCompanion Function({
+      Value<int> id,
+      Value<String?> name,
+      required int characterId1,
+      required int characterId2,
+    });
+typedef $$GroupsTableUpdateCompanionBuilder =
+    GroupsCompanion Function({
+      Value<int> id,
+      Value<String?> name,
+      Value<int> characterId1,
+      Value<int> characterId2,
+    });
+
+final class $$GroupsTableReferences
+    extends BaseReferences<_$AppDatabase, $GroupsTable, GroupModel> {
+  $$GroupsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $CharactersTable _characterId1Table(_$AppDatabase db) =>
+      db.characters.createAlias(
+        $_aliasNameGenerator(db.groups.characterId1, db.characters.id),
+      );
+
+  $$CharactersTableProcessedTableManager get characterId1 {
+    final $_column = $_itemColumn<int>('character_id1')!;
+
+    final manager = $$CharactersTableTableManager(
+      $_db,
+      $_db.characters,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_characterId1Table($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CharactersTable _characterId2Table(_$AppDatabase db) =>
+      db.characters.createAlias(
+        $_aliasNameGenerator(db.groups.characterId2, db.characters.id),
+      );
+
+  $$CharactersTableProcessedTableManager get characterId2 {
+    final $_column = $_itemColumn<int>('character_id2')!;
+
+    final manager = $$CharactersTableTableManager(
+      $_db,
+      $_db.characters,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_characterId2Table($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $GroupVisualNovelScenariosTable,
+    List<GroupVisualNovelScenarioModel>
+  >
+  _groupVisualNovelScenariosRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.groupVisualNovelScenarios,
+        aliasName: $_aliasNameGenerator(
+          db.groups.id,
+          db.groupVisualNovelScenarios.groupId,
+        ),
+      );
+
+  $$GroupVisualNovelScenariosTableProcessedTableManager
+  get groupVisualNovelScenariosRefs {
+    final manager = $$GroupVisualNovelScenariosTableTableManager(
+      $_db,
+      $_db.groupVisualNovelScenarios,
+    ).filter((f) => f.groupId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _groupVisualNovelScenariosRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$GroupsTableFilterComposer
+    extends Composer<_$AppDatabase, $GroupsTable> {
+  $$GroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CharactersTableFilterComposer get characterId1 {
+    final $$CharactersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId1,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableFilterComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CharactersTableFilterComposer get characterId2 {
+    final $$CharactersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId2,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableFilterComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> groupVisualNovelScenariosRefs(
+    Expression<bool> Function($$GroupVisualNovelScenariosTableFilterComposer f)
+    f,
+  ) {
+    final $$GroupVisualNovelScenariosTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.groupVisualNovelScenarios,
+          getReferencedColumn: (t) => t.groupId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$GroupVisualNovelScenariosTableFilterComposer(
+                $db: $db,
+                $table: $db.groupVisualNovelScenarios,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$GroupsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GroupsTable> {
+  $$GroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CharactersTableOrderingComposer get characterId1 {
+    final $$CharactersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId1,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableOrderingComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CharactersTableOrderingComposer get characterId2 {
+    final $$CharactersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId2,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableOrderingComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GroupsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GroupsTable> {
+  $$GroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  $$CharactersTableAnnotationComposer get characterId1 {
+    final $$CharactersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId1,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CharactersTableAnnotationComposer get characterId2 {
+    final $$CharactersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId2,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> groupVisualNovelScenariosRefs<T extends Object>(
+    Expression<T> Function($$GroupVisualNovelScenariosTableAnnotationComposer a)
+    f,
+  ) {
+    final $$GroupVisualNovelScenariosTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.groupVisualNovelScenarios,
+          getReferencedColumn: (t) => t.groupId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$GroupVisualNovelScenariosTableAnnotationComposer(
+                $db: $db,
+                $table: $db.groupVisualNovelScenarios,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$GroupsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GroupsTable,
+          GroupModel,
+          $$GroupsTableFilterComposer,
+          $$GroupsTableOrderingComposer,
+          $$GroupsTableAnnotationComposer,
+          $$GroupsTableCreateCompanionBuilder,
+          $$GroupsTableUpdateCompanionBuilder,
+          (GroupModel, $$GroupsTableReferences),
+          GroupModel,
+          PrefetchHooks Function({
+            bool characterId1,
+            bool characterId2,
+            bool groupVisualNovelScenariosRefs,
+          })
+        > {
+  $$GroupsTableTableManager(_$AppDatabase db, $GroupsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GroupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GroupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<int> characterId1 = const Value.absent(),
+                Value<int> characterId2 = const Value.absent(),
+              }) => GroupsCompanion(
+                id: id,
+                name: name,
+                characterId1: characterId1,
+                characterId2: characterId2,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                required int characterId1,
+                required int characterId2,
+              }) => GroupsCompanion.insert(
+                id: id,
+                name: name,
+                characterId1: characterId1,
+                characterId2: characterId2,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) =>
+                    (e.readTable(table), $$GroupsTableReferences(db, table, e)),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                characterId1 = false,
+                characterId2 = false,
+                groupVisualNovelScenariosRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (groupVisualNovelScenariosRefs)
+                      db.groupVisualNovelScenarios,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (characterId1) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.characterId1,
+                                    referencedTable: $$GroupsTableReferences
+                                        ._characterId1Table(db),
+                                    referencedColumn: $$GroupsTableReferences
+                                        ._characterId1Table(db)
+                                        .id,
+                                  )
+                                  as T;
+                        }
+                        if (characterId2) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.characterId2,
+                                    referencedTable: $$GroupsTableReferences
+                                        ._characterId2Table(db),
+                                    referencedColumn: $$GroupsTableReferences
+                                        ._characterId2Table(db)
+                                        .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (groupVisualNovelScenariosRefs)
+                        await $_getPrefetchedData<
+                          GroupModel,
+                          $GroupsTable,
+                          GroupVisualNovelScenarioModel
+                        >(
+                          currentTable: table,
+                          referencedTable: $$GroupsTableReferences
+                              ._groupVisualNovelScenariosRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$GroupsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).groupVisualNovelScenariosRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.groupId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$GroupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GroupsTable,
+      GroupModel,
+      $$GroupsTableFilterComposer,
+      $$GroupsTableOrderingComposer,
+      $$GroupsTableAnnotationComposer,
+      $$GroupsTableCreateCompanionBuilder,
+      $$GroupsTableUpdateCompanionBuilder,
+      (GroupModel, $$GroupsTableReferences),
+      GroupModel,
+      PrefetchHooks Function({
+        bool characterId1,
+        bool characterId2,
+        bool groupVisualNovelScenariosRefs,
+      })
+    >;
+typedef $$GroupVisualNovelScenariosTableCreateCompanionBuilder =
+    GroupVisualNovelScenariosCompanion Function({
+      Value<int> id,
+      required int groupId,
+      required String content,
+      Value<String?> scenarioSummary,
+      Value<String?> backgroundImgPath,
+    });
+typedef $$GroupVisualNovelScenariosTableUpdateCompanionBuilder =
+    GroupVisualNovelScenariosCompanion Function({
+      Value<int> id,
+      Value<int> groupId,
+      Value<String> content,
+      Value<String?> scenarioSummary,
+      Value<String?> backgroundImgPath,
+    });
+
+final class $$GroupVisualNovelScenariosTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $GroupVisualNovelScenariosTable,
+          GroupVisualNovelScenarioModel
+        > {
+  $$GroupVisualNovelScenariosTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $GroupsTable _groupIdTable(_$AppDatabase db) => db.groups.createAlias(
+    $_aliasNameGenerator(db.groupVisualNovelScenarios.groupId, db.groups.id),
+  );
+
+  $$GroupsTableProcessedTableManager get groupId {
+    final $_column = $_itemColumn<int>('group_id')!;
+
+    final manager = $$GroupsTableTableManager(
+      $_db,
+      $_db.groups,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_groupIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$GroupExpressionsTable, List<GroupExpressionModel>>
+  _groupExpressionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.groupExpressions,
+    aliasName: $_aliasNameGenerator(
+      db.groupVisualNovelScenarios.id,
+      db.groupExpressions.vnScenarioId,
+    ),
+  );
+
+  $$GroupExpressionsTableProcessedTableManager get groupExpressionsRefs {
+    final manager = $$GroupExpressionsTableTableManager(
+      $_db,
+      $_db.groupExpressions,
+    ).filter((f) => f.vnScenarioId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _groupExpressionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$GroupVisualNovelScenariosTableFilterComposer
+    extends Composer<_$AppDatabase, $GroupVisualNovelScenariosTable> {
+  $$GroupVisualNovelScenariosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scenarioSummary => $composableBuilder(
+    column: $table.scenarioSummary,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get backgroundImgPath => $composableBuilder(
+    column: $table.backgroundImgPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$GroupsTableFilterComposer get groupId {
+    final $$GroupsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.groups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GroupsTableFilterComposer(
+            $db: $db,
+            $table: $db.groups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> groupExpressionsRefs(
+    Expression<bool> Function($$GroupExpressionsTableFilterComposer f) f,
+  ) {
+    final $$GroupExpressionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.groupExpressions,
+      getReferencedColumn: (t) => t.vnScenarioId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GroupExpressionsTableFilterComposer(
+            $db: $db,
+            $table: $db.groupExpressions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$GroupVisualNovelScenariosTableOrderingComposer
+    extends Composer<_$AppDatabase, $GroupVisualNovelScenariosTable> {
+  $$GroupVisualNovelScenariosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scenarioSummary => $composableBuilder(
+    column: $table.scenarioSummary,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get backgroundImgPath => $composableBuilder(
+    column: $table.backgroundImgPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$GroupsTableOrderingComposer get groupId {
+    final $$GroupsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.groups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GroupsTableOrderingComposer(
+            $db: $db,
+            $table: $db.groups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GroupVisualNovelScenariosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GroupVisualNovelScenariosTable> {
+  $$GroupVisualNovelScenariosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get scenarioSummary => $composableBuilder(
+    column: $table.scenarioSummary,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get backgroundImgPath => $composableBuilder(
+    column: $table.backgroundImgPath,
+    builder: (column) => column,
+  );
+
+  $$GroupsTableAnnotationComposer get groupId {
+    final $$GroupsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.groupId,
+      referencedTable: $db.groups,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GroupsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.groups,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> groupExpressionsRefs<T extends Object>(
+    Expression<T> Function($$GroupExpressionsTableAnnotationComposer a) f,
+  ) {
+    final $$GroupExpressionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.groupExpressions,
+      getReferencedColumn: (t) => t.vnScenarioId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GroupExpressionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.groupExpressions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$GroupVisualNovelScenariosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GroupVisualNovelScenariosTable,
+          GroupVisualNovelScenarioModel,
+          $$GroupVisualNovelScenariosTableFilterComposer,
+          $$GroupVisualNovelScenariosTableOrderingComposer,
+          $$GroupVisualNovelScenariosTableAnnotationComposer,
+          $$GroupVisualNovelScenariosTableCreateCompanionBuilder,
+          $$GroupVisualNovelScenariosTableUpdateCompanionBuilder,
+          (
+            GroupVisualNovelScenarioModel,
+            $$GroupVisualNovelScenariosTableReferences,
+          ),
+          GroupVisualNovelScenarioModel,
+          PrefetchHooks Function({bool groupId, bool groupExpressionsRefs})
+        > {
+  $$GroupVisualNovelScenariosTableTableManager(
+    _$AppDatabase db,
+    $GroupVisualNovelScenariosTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GroupVisualNovelScenariosTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$GroupVisualNovelScenariosTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$GroupVisualNovelScenariosTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> groupId = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<String?> scenarioSummary = const Value.absent(),
+                Value<String?> backgroundImgPath = const Value.absent(),
+              }) => GroupVisualNovelScenariosCompanion(
+                id: id,
+                groupId: groupId,
+                content: content,
+                scenarioSummary: scenarioSummary,
+                backgroundImgPath: backgroundImgPath,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int groupId,
+                required String content,
+                Value<String?> scenarioSummary = const Value.absent(),
+                Value<String?> backgroundImgPath = const Value.absent(),
+              }) => GroupVisualNovelScenariosCompanion.insert(
+                id: id,
+                groupId: groupId,
+                content: content,
+                scenarioSummary: scenarioSummary,
+                backgroundImgPath: backgroundImgPath,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$GroupVisualNovelScenariosTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({groupId = false, groupExpressionsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (groupExpressionsRefs) db.groupExpressions,
+              ],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (groupId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.groupId,
+                                referencedTable:
+                                    $$GroupVisualNovelScenariosTableReferences
+                                        ._groupIdTable(db),
+                                referencedColumn:
+                                    $$GroupVisualNovelScenariosTableReferences
+                                        ._groupIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (groupExpressionsRefs)
+                    await $_getPrefetchedData<
+                      GroupVisualNovelScenarioModel,
+                      $GroupVisualNovelScenariosTable,
+                      GroupExpressionModel
+                    >(
+                      currentTable: table,
+                      referencedTable:
+                          $$GroupVisualNovelScenariosTableReferences
+                              ._groupExpressionsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$GroupVisualNovelScenariosTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).groupExpressionsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where(
+                            (e) => e.vnScenarioId == item.id,
+                          ),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$GroupVisualNovelScenariosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GroupVisualNovelScenariosTable,
+      GroupVisualNovelScenarioModel,
+      $$GroupVisualNovelScenariosTableFilterComposer,
+      $$GroupVisualNovelScenariosTableOrderingComposer,
+      $$GroupVisualNovelScenariosTableAnnotationComposer,
+      $$GroupVisualNovelScenariosTableCreateCompanionBuilder,
+      $$GroupVisualNovelScenariosTableUpdateCompanionBuilder,
+      (
+        GroupVisualNovelScenarioModel,
+        $$GroupVisualNovelScenariosTableReferences,
+      ),
+      GroupVisualNovelScenarioModel,
+      PrefetchHooks Function({bool groupId, bool groupExpressionsRefs})
+    >;
+typedef $$GroupExpressionsTableCreateCompanionBuilder =
+    GroupExpressionsCompanion Function({
+      Value<int> id,
+      required String name,
+      required String meaning,
+      required int vnScenarioId,
+      required int characterId,
+      Value<bool> nude,
+      required String expressionImgPath,
+    });
+typedef $$GroupExpressionsTableUpdateCompanionBuilder =
+    GroupExpressionsCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<String> meaning,
+      Value<int> vnScenarioId,
+      Value<int> characterId,
+      Value<bool> nude,
+      Value<String> expressionImgPath,
+    });
+
+final class $$GroupExpressionsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $GroupExpressionsTable,
+          GroupExpressionModel
+        > {
+  $$GroupExpressionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $GroupVisualNovelScenariosTable _vnScenarioIdTable(_$AppDatabase db) =>
+      db.groupVisualNovelScenarios.createAlias(
+        $_aliasNameGenerator(
+          db.groupExpressions.vnScenarioId,
+          db.groupVisualNovelScenarios.id,
+        ),
+      );
+
+  $$GroupVisualNovelScenariosTableProcessedTableManager get vnScenarioId {
+    final $_column = $_itemColumn<int>('vn_scenario_id')!;
+
+    final manager = $$GroupVisualNovelScenariosTableTableManager(
+      $_db,
+      $_db.groupVisualNovelScenarios,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_vnScenarioIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CharactersTable _characterIdTable(_$AppDatabase db) =>
+      db.characters.createAlias(
+        $_aliasNameGenerator(db.groupExpressions.characterId, db.characters.id),
+      );
+
+  $$CharactersTableProcessedTableManager get characterId {
+    final $_column = $_itemColumn<int>('character_id')!;
+
+    final manager = $$CharactersTableTableManager(
+      $_db,
+      $_db.characters,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_characterIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$GroupExpressionsTableFilterComposer
+    extends Composer<_$AppDatabase, $GroupExpressionsTable> {
+  $$GroupExpressionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get meaning => $composableBuilder(
+    column: $table.meaning,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get nude => $composableBuilder(
+    column: $table.nude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get expressionImgPath => $composableBuilder(
+    column: $table.expressionImgPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$GroupVisualNovelScenariosTableFilterComposer get vnScenarioId {
+    final $$GroupVisualNovelScenariosTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.vnScenarioId,
+          referencedTable: $db.groupVisualNovelScenarios,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$GroupVisualNovelScenariosTableFilterComposer(
+                $db: $db,
+                $table: $db.groupVisualNovelScenarios,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$CharactersTableFilterComposer get characterId {
+    final $$CharactersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableFilterComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GroupExpressionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GroupExpressionsTable> {
+  $$GroupExpressionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get meaning => $composableBuilder(
+    column: $table.meaning,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get nude => $composableBuilder(
+    column: $table.nude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expressionImgPath => $composableBuilder(
+    column: $table.expressionImgPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$GroupVisualNovelScenariosTableOrderingComposer get vnScenarioId {
+    final $$GroupVisualNovelScenariosTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.vnScenarioId,
+          referencedTable: $db.groupVisualNovelScenarios,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$GroupVisualNovelScenariosTableOrderingComposer(
+                $db: $db,
+                $table: $db.groupVisualNovelScenarios,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$CharactersTableOrderingComposer get characterId {
+    final $$CharactersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableOrderingComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GroupExpressionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GroupExpressionsTable> {
+  $$GroupExpressionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get meaning =>
+      $composableBuilder(column: $table.meaning, builder: (column) => column);
+
+  GeneratedColumn<bool> get nude =>
+      $composableBuilder(column: $table.nude, builder: (column) => column);
+
+  GeneratedColumn<String> get expressionImgPath => $composableBuilder(
+    column: $table.expressionImgPath,
+    builder: (column) => column,
+  );
+
+  $$GroupVisualNovelScenariosTableAnnotationComposer get vnScenarioId {
+    final $$GroupVisualNovelScenariosTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.vnScenarioId,
+          referencedTable: $db.groupVisualNovelScenarios,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$GroupVisualNovelScenariosTableAnnotationComposer(
+                $db: $db,
+                $table: $db.groupVisualNovelScenarios,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$CharactersTableAnnotationComposer get characterId {
+    final $$CharactersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GroupExpressionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GroupExpressionsTable,
+          GroupExpressionModel,
+          $$GroupExpressionsTableFilterComposer,
+          $$GroupExpressionsTableOrderingComposer,
+          $$GroupExpressionsTableAnnotationComposer,
+          $$GroupExpressionsTableCreateCompanionBuilder,
+          $$GroupExpressionsTableUpdateCompanionBuilder,
+          (GroupExpressionModel, $$GroupExpressionsTableReferences),
+          GroupExpressionModel,
+          PrefetchHooks Function({bool vnScenarioId, bool characterId})
+        > {
+  $$GroupExpressionsTableTableManager(
+    _$AppDatabase db,
+    $GroupExpressionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GroupExpressionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GroupExpressionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GroupExpressionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> meaning = const Value.absent(),
+                Value<int> vnScenarioId = const Value.absent(),
+                Value<int> characterId = const Value.absent(),
+                Value<bool> nude = const Value.absent(),
+                Value<String> expressionImgPath = const Value.absent(),
+              }) => GroupExpressionsCompanion(
+                id: id,
+                name: name,
+                meaning: meaning,
+                vnScenarioId: vnScenarioId,
+                characterId: characterId,
+                nude: nude,
+                expressionImgPath: expressionImgPath,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                required String meaning,
+                required int vnScenarioId,
+                required int characterId,
+                Value<bool> nude = const Value.absent(),
+                required String expressionImgPath,
+              }) => GroupExpressionsCompanion.insert(
+                id: id,
+                name: name,
+                meaning: meaning,
+                vnScenarioId: vnScenarioId,
+                characterId: characterId,
+                nude: nude,
+                expressionImgPath: expressionImgPath,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$GroupExpressionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({vnScenarioId = false, characterId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (vnScenarioId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.vnScenarioId,
+                                referencedTable:
+                                    $$GroupExpressionsTableReferences
+                                        ._vnScenarioIdTable(db),
+                                referencedColumn:
+                                    $$GroupExpressionsTableReferences
+                                        ._vnScenarioIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (characterId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.characterId,
+                                referencedTable:
+                                    $$GroupExpressionsTableReferences
+                                        ._characterIdTable(db),
+                                referencedColumn:
+                                    $$GroupExpressionsTableReferences
+                                        ._characterIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$GroupExpressionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GroupExpressionsTable,
+      GroupExpressionModel,
+      $$GroupExpressionsTableFilterComposer,
+      $$GroupExpressionsTableOrderingComposer,
+      $$GroupExpressionsTableAnnotationComposer,
+      $$GroupExpressionsTableCreateCompanionBuilder,
+      $$GroupExpressionsTableUpdateCompanionBuilder,
+      (GroupExpressionModel, $$GroupExpressionsTableReferences),
+      GroupExpressionModel,
+      PrefetchHooks Function({bool vnScenarioId, bool characterId})
+    >;
+typedef $$VnGroupMessagesTableCreateCompanionBuilder =
+    VnGroupMessagesCompanion Function({
+      Value<int> id,
+      required int chatId,
+      required bool isPersona,
+      required String content,
+      required DateTime timestamp,
+      Value<String?> expression,
+    });
+typedef $$VnGroupMessagesTableUpdateCompanionBuilder =
+    VnGroupMessagesCompanion Function({
+      Value<int> id,
+      Value<int> chatId,
+      Value<bool> isPersona,
+      Value<String> content,
+      Value<DateTime> timestamp,
+      Value<String?> expression,
+    });
+
+final class $$VnGroupMessagesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $VnGroupMessagesTable, VnGroupMessage> {
+  $$VnGroupMessagesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ChatsTable _chatIdTable(_$AppDatabase db) => db.chats.createAlias(
+    $_aliasNameGenerator(db.vnGroupMessages.chatId, db.chats.id),
+  );
+
+  $$ChatsTableProcessedTableManager get chatId {
+    final $_column = $_itemColumn<int>('chat_id')!;
+
+    final manager = $$ChatsTableTableManager(
+      $_db,
+      $_db.chats,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_chatIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$VnGroupMessagesTableFilterComposer
+    extends Composer<_$AppDatabase, $VnGroupMessagesTable> {
+  $$VnGroupMessagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPersona => $composableBuilder(
+    column: $table.isPersona,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get timestamp => $composableBuilder(
+    column: $table.timestamp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get expression => $composableBuilder(
+    column: $table.expression,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ChatsTableFilterComposer get chatId {
+    final $$ChatsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.chatId,
+      referencedTable: $db.chats,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChatsTableFilterComposer(
+            $db: $db,
+            $table: $db.chats,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$VnGroupMessagesTableOrderingComposer
+    extends Composer<_$AppDatabase, $VnGroupMessagesTable> {
+  $$VnGroupMessagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isPersona => $composableBuilder(
+    column: $table.isPersona,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get timestamp => $composableBuilder(
+    column: $table.timestamp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expression => $composableBuilder(
+    column: $table.expression,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ChatsTableOrderingComposer get chatId {
+    final $$ChatsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.chatId,
+      referencedTable: $db.chats,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChatsTableOrderingComposer(
+            $db: $db,
+            $table: $db.chats,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$VnGroupMessagesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $VnGroupMessagesTable> {
+  $$VnGroupMessagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get isPersona =>
+      $composableBuilder(column: $table.isPersona, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get timestamp =>
+      $composableBuilder(column: $table.timestamp, builder: (column) => column);
+
+  GeneratedColumn<String> get expression => $composableBuilder(
+    column: $table.expression,
+    builder: (column) => column,
+  );
+
+  $$ChatsTableAnnotationComposer get chatId {
+    final $$ChatsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.chatId,
+      referencedTable: $db.chats,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChatsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.chats,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$VnGroupMessagesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $VnGroupMessagesTable,
+          VnGroupMessage,
+          $$VnGroupMessagesTableFilterComposer,
+          $$VnGroupMessagesTableOrderingComposer,
+          $$VnGroupMessagesTableAnnotationComposer,
+          $$VnGroupMessagesTableCreateCompanionBuilder,
+          $$VnGroupMessagesTableUpdateCompanionBuilder,
+          (VnGroupMessage, $$VnGroupMessagesTableReferences),
+          VnGroupMessage,
+          PrefetchHooks Function({bool chatId})
+        > {
+  $$VnGroupMessagesTableTableManager(
+    _$AppDatabase db,
+    $VnGroupMessagesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VnGroupMessagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VnGroupMessagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VnGroupMessagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> chatId = const Value.absent(),
+                Value<bool> isPersona = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<DateTime> timestamp = const Value.absent(),
+                Value<String?> expression = const Value.absent(),
+              }) => VnGroupMessagesCompanion(
+                id: id,
+                chatId: chatId,
+                isPersona: isPersona,
+                content: content,
+                timestamp: timestamp,
+                expression: expression,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int chatId,
+                required bool isPersona,
+                required String content,
+                required DateTime timestamp,
+                Value<String?> expression = const Value.absent(),
+              }) => VnGroupMessagesCompanion.insert(
+                id: id,
+                chatId: chatId,
+                isPersona: isPersona,
+                content: content,
+                timestamp: timestamp,
+                expression: expression,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$VnGroupMessagesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({chatId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (chatId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.chatId,
+                                referencedTable:
+                                    $$VnGroupMessagesTableReferences
+                                        ._chatIdTable(db),
+                                referencedColumn:
+                                    $$VnGroupMessagesTableReferences
+                                        ._chatIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$VnGroupMessagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $VnGroupMessagesTable,
+      VnGroupMessage,
+      $$VnGroupMessagesTableFilterComposer,
+      $$VnGroupMessagesTableOrderingComposer,
+      $$VnGroupMessagesTableAnnotationComposer,
+      $$VnGroupMessagesTableCreateCompanionBuilder,
+      $$VnGroupMessagesTableUpdateCompanionBuilder,
+      (VnGroupMessage, $$VnGroupMessagesTableReferences),
+      VnGroupMessage,
+      PrefetchHooks Function({bool chatId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8075,4 +11214,15 @@ class $AppDatabaseManager {
       $$ExpressionsTableTableManager(_db, _db.expressions);
   $$VnMessagesTableTableManager get vnMessages =>
       $$VnMessagesTableTableManager(_db, _db.vnMessages);
+  $$GroupsTableTableManager get groups =>
+      $$GroupsTableTableManager(_db, _db.groups);
+  $$GroupVisualNovelScenariosTableTableManager get groupVisualNovelScenarios =>
+      $$GroupVisualNovelScenariosTableTableManager(
+        _db,
+        _db.groupVisualNovelScenarios,
+      );
+  $$GroupExpressionsTableTableManager get groupExpressions =>
+      $$GroupExpressionsTableTableManager(_db, _db.groupExpressions);
+  $$VnGroupMessagesTableTableManager get vnGroupMessages =>
+      $$VnGroupMessagesTableTableManager(_db, _db.vnGroupMessages);
 }

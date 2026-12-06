@@ -57,6 +57,10 @@ class CharacterTile extends StatelessWidget {
               ],
             ),
           ),
+          if (additionalChild != null) ...[
+            const SizedBox(width: 10),
+            additionalChild!,
+          ],
         ]
       ),
     );

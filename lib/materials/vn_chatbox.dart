@@ -212,6 +212,8 @@ class _VnChatBoxState extends State<VnChatBox> {
 
     // 2. Determina a altura final do container em pixels
     final double targetHeight = screenSize.height * _getContainerHeightFactor(totalLines);
+    print("[VN GROUP CHATBOX] sentence : $sentence");
+    print("[VN GROUP CHATBOX] full text: ${controller._currentFullText}");
 
 
     return Column(

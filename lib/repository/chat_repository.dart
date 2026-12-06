@@ -1,12 +1,17 @@
+import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/database/database.dart';
 import 'package:chatia_proj/models/character.dart';
 import 'package:chatia_proj/models/chat.dart';
 import 'package:chatia_proj/models/expression.dart';
+import 'package:chatia_proj/models/group_expression.dart';
 import 'package:chatia_proj/models/participant.dart';
 import 'package:chatia_proj/models/recent_chat.dart';
 import 'package:chatia_proj/models/vn_chat_state.dart';
 import 'package:chatia_proj/models/vn_chatlog.dart';
+import 'package:chatia_proj/models/vn_group_chat_state.dart';
+import 'package:chatia_proj/models/vn_group_chatlog.dart';
 import 'package:chatia_proj/models/vn_message.dart';
+import 'package:chatia_proj/repository/group_repository.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart' show debugPrint;
 import 'package:rxdart/rxdart.dart';
@@ -52,7 +57,7 @@ class ChatRepository {
   Future<Chat?> getLastChatWithCharacter(int characterId) async {
     final query = (db.select(db.chats))
       ..where(
-        (c) => c.id.isInQuery(
+        (c) => c.type.equals('vn') & c.id.isInQuery(
           db.selectOnly(db.participants)
             ..addColumns([db.participants.chatId])
             ..where(db.participants.characterId.equals(characterId)),
@@ -87,7 +92,7 @@ class ChatRepository {
   Stream<Chat?> watchLastChatWithCharacter(int characterId) {
     final query = (db.select(db.chats)
       ..where(
-        (c) =>
+        (c) => c.type.equals('vn') &
             c.id.isInQuery(
               db.selectOnly(db.participants)
                 ..addColumns([db.participants.chatId])
@@ -107,7 +112,7 @@ class ChatRepository {
     final chatsStream =
         (db.select(db.chats)
               ..where(
-                (c) => c.id.isInQuery(
+                (c) => c.type.equals("vn") & c.id.isInQuery(
                   db.selectOnly(db.participants)
                     ..addColumns([db.participants.chatId])
                     ..where(db.participants.characterId.equals(characterId)),
@@ -307,4 +312,148 @@ class ChatRepository {
       throw Exception("Database communication error: $e");
     }
   }
+
+
+  /////////////////// Group Chat////////////////////////
+  /// add vn group chat
+  Future<int> createNewVnGroupChat(
+    int groupId,
+    int personaId,
+    String chatName,
+    int vnScenarioId,
+  ) async {
+    try {
+      //get all characters id from group
+      final group = await locator<GroupRepository>().getGroup(groupId);
+      if(group == null){
+        throw Exception("No group found");
+      }
+      final createdAt = DateTime.now();
+      final lastMessage = DateTime.now();
+      final newChat = Chat(
+        type: "group",
+        vnScenarioId: vnScenarioId,
+        name: chatName,
+        createdAt: createdAt,
+        lastMessage: lastMessage,
+        groupId: groupId,
+      ).toCompanion();
+      final newChatId = await db.into(db.chats).insert(newChat);
+      final participantPersona = Participant(
+        chatId: newChatId,
+        characterId: personaId,
+      ).toCompanion();
+      final characterPersona1 = Participant(
+        chatId: newChatId,
+        characterId: group.characterId1,
+      ).toCompanion();
+      final characterPersona2 = Participant(
+        chatId: newChatId,
+        characterId: group.characterId2,
+      ).toCompanion();
+      await db.into(db.participants).insert(participantPersona);
+      await db.into(db.participants).insert(characterPersona1);
+      await db.into(db.participants).insert(characterPersona2);
+      return newChatId;
+    } catch (e) {
+      throw Exception("Database communication error: $e");
+    }
+  }
+
+  /// Carrega chat + characters + expressões + background uma única vez
+  Future<(Chat, List<Character>, List<GroupExpressionModel>, String?)> loadVnGroupChatLog(int chatId) async {
+    final chat = await (db.select(db.chats)
+      ..where((t) => t.type.equals('group') & t.id.equals(chatId)))
+        .getSingle();
+
+    final characters = await (db.select(db.participants).join([
+      innerJoin(
+        db.characters,
+        db.characters.id.equalsExp(db.participants.characterId),
+      ),
+    ])..where(db.participants.chatId.equals(chatId)))
+        .get()
+        .then((rows) => rows.map((row) => row.readTable(db.characters)).toList());
+
+    // Load expressions from vn scenario
+    final expressions = await (db.select(db.groupExpressions)..where((e) => e.vnScenarioId.equals(chat.vnScenarioId))).get();
+    final vnScenario = await (db.select(db.groupVisualNovelScenarios)..where((v) => v.id.equals(chat.vnScenarioId))).getSingle();
+    final backgroundImgPath = vnScenario.backgroundImgPath;
+
+    return (chat, characters, expressions, backgroundImgPath);
+  }
+
+  /// get vn chat state
+  Future<VnGroupChatState> getVnGroupChatStateRedux(int chatId) async {
+    final chatLog = await loadVnGroupChatLog(chatId);
+    final appSettings = await (db.select(db.appSettings)..where((s) => s.id.equals(1))).getSingle();
+    final vnMessages = await (db.select(db.vnGroupMessages)
+      ..where((t) => t.chatId.equals(chatId))
+      ..orderBy([(t) => OrderingTerm.asc(t.timestamp)]))
+      .get();
+
+    return VnGroupChatState(
+      log: VnGroupChatLog(
+        chat: chatLog.$1,
+        characters: chatLog.$2,
+        vnMessages: vnMessages,
+      ),
+      appSettings: appSettings,
+      expressions: chatLog.$3,
+      backgroundImgPath: chatLog.$4
+    );
+  }
+
+  /// watches the most recent chat
+  Stream<Chat?> watchLastChatWithGroup(int groupId) {
+    final query = (db.select(db.chats)
+      ..where(
+        (c) => c.type.equals('group') &
+            c.groupId.equals(groupId))
+      ..orderBy([(c) => OrderingTerm.desc(c.lastMessage)])
+      ..limit(1));
+
+    // O Drift criará um stream que emite um novo valor
+    // toda vez que as tabelas 'chats' ou 'participants' sofrerem alteração.
+    return query.watchSingleOrNull();
+  }
+
+  Future<void> deleteAllChatsForGroup(int groupId) async {
+    try {
+      // Get all chat IDs where this character is a participant
+      final chats = await (db.select(db.chats)
+            ..where((c) => c.groupId.equals(groupId)))
+          .get();
+
+      // Delete all those chats (cascade will handle participants and messages)
+      for (final chat in chats) {
+        await deleteChat(chat.id!);
+      }
+    } catch (e) {
+      throw Exception("Database communication error: $e");
+    }
+  }
+
+  Stream<List<RecentChat>> watchRecentChatsFromGroup(int groupId) {
+    // Get all chats from the group
+    final chatsStream =
+        (db.select(db.chats)
+              ..where(
+                (c) => c.type.equals('group') & c.groupId.equals(groupId)
+              )
+              ..orderBy([(c) => OrderingTerm.desc(c.lastMessage)]))
+            .watch();
+
+    return chatsStream.map((chats) {
+      return chats.map((chat) {
+        return RecentChat(
+          chatId: chat.id!,
+          chatName: chat.name,
+          type: chat.type,
+          lastMessageTimestamp: chat.lastMessage,
+        );
+      }).toList();
+    });
+  }
+  
 }

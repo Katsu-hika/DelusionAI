@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:chatia_proj/database/color_converter.dart';
 import 'package:chatia_proj/models/expression.dart';
+import 'package:chatia_proj/models/group_expression.dart';
+import 'package:chatia_proj/models/group_model.dart';
+import 'package:chatia_proj/models/group_visual_novel_greeting.dart';
 import 'package:chatia_proj/models/participant.dart';
 import 'package:chatia_proj/models/character_tag.dart';
 import 'package:chatia_proj/models/chat.dart';
 import 'package:chatia_proj/models/tag.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
+import 'package:chatia_proj/models/vn_group_message.dart';
 import 'package:chatia_proj/models/vn_message.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
@@ -40,6 +44,7 @@ class Chats extends Table{
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
   TextColumn get type => text()(); //ex 'normal' or 'vn'
+  IntColumn get groupId => integer().nullable()();
   IntColumn get vnScenarioId => integer().named('vn_scenario_id').references(VisualNovelScenarios, #id, onDelete: KeyAction.cascade)();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get lastMessage => dateTime()();
@@ -67,11 +72,32 @@ class VnMessages extends Table {
   TextColumn get expression => text().nullable()();
 }
 
+@TableIndex(name: 'idx_vn_group_message_chat', columns: {#chatId})
+@UseRowClass(VnGroupMessage)
+class VnGroupMessages extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get chatId => integer().named('chat_id').references(Chats, #id, onDelete: KeyAction.cascade)();
+  BoolColumn get isPersona => boolean()();
+  TextColumn get content => text()();
+  DateTimeColumn get timestamp => dateTime()();
+  TextColumn get expression => text().nullable()();
+}
+
 @TableIndex(name: 'idx_vn_scenario_character', columns: {#characterId})
 @UseRowClass(VisualNovelScenarioModel)
 class VisualNovelScenarios extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get characterId => integer().named('character_id').references(Characters, #id, onDelete: KeyAction.cascade)();
+  TextColumn get content => text()();
+  TextColumn get scenarioSummary => text().nullable()();
+  TextColumn get backgroundImgPath => text().nullable()();
+}
+
+@TableIndex(name: 'idx_group_vn_scenario_group', columns: {#groupId})
+@UseRowClass(GroupVisualNovelScenarioModel)
+class GroupVisualNovelScenarios extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get groupId => integer().named('group_id').references(Groups, #id, onDelete: KeyAction.cascade)();
   TextColumn get content => text()();
   TextColumn get scenarioSummary => text().nullable()();
   TextColumn get backgroundImgPath => text().nullable()();
@@ -84,6 +110,19 @@ class Expressions extends Table {
   TextColumn get name => text()();
   TextColumn get meaning => text()();
   IntColumn get vnScenarioId => integer().named('vn_scenario_id').references(VisualNovelScenarios, #id, onDelete: KeyAction.cascade)();
+  BoolColumn get nude => boolean().named('nude').withDefault(const Constant(false))();
+  TextColumn get expressionImgPath => text()();
+}
+
+@TableIndex(name: 'idx_group_expression_scenario', columns: {#vnScenarioId})
+@TableIndex(name: 'idx_group_expression_character', columns: {#characterId})
+@UseRowClass(GroupExpressionModel)
+class GroupExpressions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get meaning => text()();
+  IntColumn get vnScenarioId => integer().named('vn_scenario_id').references(GroupVisualNovelScenarios, #id, onDelete: KeyAction.cascade)();
+  IntColumn get characterId => integer().named('character_id').references(Characters, #id, onDelete: KeyAction.cascade)();
   BoolColumn get nude => boolean().named('nude').withDefault(const Constant(false))();
   TextColumn get expressionImgPath => text()();
 }
@@ -133,6 +172,16 @@ class AppSettings extends Table {
   BoolColumn get isDarkMode => boolean().named("is_dark_mode").withDefault(const Constant(false))();
 }
 
+@TableIndex(name: 'idx_character1_character', columns: {#characterId1})
+@TableIndex(name: 'idx_character2_character', columns: {#characterId2})
+@UseRowClass(GroupModel)
+class Groups extends Table{
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().nullable()();
+  IntColumn get characterId1 => integer().references(Characters, #id)();
+  IntColumn get characterId2 => integer().references(Characters, #id)();
+}
+
 @DriftDatabase(tables: [
   Characters,
   Chats,
@@ -142,7 +191,11 @@ class AppSettings extends Table {
   CharacterTags,
   AppSettings,
   Expressions,
-  VnMessages
+  VnMessages,
+  Groups,
+  GroupVisualNovelScenarios,
+  GroupExpressions,
+  VnGroupMessages,
 ])
 class AppDatabase extends _$AppDatabase {
   // After generating code, this class needs to define a `schemaVersion` getter
@@ -151,7 +204,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 5;
 
 
   //dart run build_runner build
@@ -164,10 +217,15 @@ class AppDatabase extends _$AppDatabase {
       },
       onUpgrade: (Migrator m, int from, int to) async {
         debugPrint('$from $to');
-        /*if (from < to) {
-          m.deleteTable("expressions");
-          m.createTable(expressions);
-        }*/
+        if (from < to) {
+          print("updating database");
+          m.createTable(groups);
+          m.createTable(groupVisualNovelScenarios);
+          m.createTable(groupExpressions);
+          m.createTable(vnGroupMessages);
+          m.addColumn(chats, chats.groupId);
+          print("finished update");
+        }
       }
     );
   }

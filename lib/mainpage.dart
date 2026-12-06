@@ -7,11 +7,14 @@ import 'package:chatia_proj/core/card_converter.dart';
 import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/materials/error_page.dart';
+import 'package:chatia_proj/materials/group_tile.dart';
 import 'package:chatia_proj/models/character.dart';
 import 'package:chatia_proj/models/expression.dart';
+import 'package:chatia_proj/models/group_model.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
 import 'package:chatia_proj/repository/alternate_greetings_repository.dart';
 import 'package:chatia_proj/repository/character_repository.dart';
+import 'package:chatia_proj/repository/group_repository.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:chatia_proj/materials/character_tile.dart';
@@ -19,83 +22,185 @@ import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
+class _GroupWithCharacters {
+  final GroupModel group;
+  final Character character1;
+  final Character character2;
+
+  const _GroupWithCharacters({
+    required this.group,
+    required this.character1,
+    required this.character2,
+  });
+}
+
 class CharactersPage extends StatefulWidget {
   const CharactersPage({super.key});
 
   @override
   State<CharactersPage> createState() => _CharactersPageState();
-  
 }
 
-class _CharactersPageState extends State<CharactersPage> {
+class _CharactersPageState extends State<CharactersPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
   late Stream<List<Character>> _charactersStream;
-  
-  @override 
-  void initState(){
+  late Stream<List<_GroupWithCharacters>> _groupsStream;
+
+  @override
+  void initState() {
     super.initState();
+    _tabController = TabController(length: 2, vsync: this);
     _charactersStream = locator<CharacterRepository>().watchAllCharacters();
+    _groupsStream = locator<GroupRepository>().watchAllGroups().asyncMap(
+      (groups) async {
+        final loaded = <_GroupWithCharacters>[];
+        for (final group in groups) {
+          final character1 = await locator<CharacterRepository>().getCharacter(group.characterId1);
+          final character2 = await locator<CharacterRepository>().getCharacter(group.characterId2);
+          loaded.add(_GroupWithCharacters(
+            group: group,
+            character1: character1,
+            character2: character2,
+          ));
+        }
+        return loaded;
+      },
+    );
+    _tabController.addListener(() {
+      if (!mounted) return;
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Characters'),
+        title: const Text('ChatIA'),
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: 'Characters'),
+            Tab(text: 'Groups'),
+          ],
+        ),
         actions: [
           IconButton(onPressed: () => context.go('/config'), icon: const Icon(Icons.settings)),
-        ],),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsetsGeometry.all(10),
-          child: StreamBuilder<List<Character>>(
-            stream: _charactersStream, 
-            builder: (context, snapshot) {
-              if(snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if(snapshot.hasError) {
-                return ErrorPage(errorException: snapshot.error);
-              }
-
-              final lista = (snapshot.data ?? []).toList()
-                ..sort((a, b) {
-                  final aName = (a.name).toLowerCase();
-                  final bName = (b.name).toLowerCase();
-                  return aName.compareTo(bName);
-                });
-
-              if(lista.isEmpty) {
-                return const Center(child: Text("No characters created."));
-              }
-
-              return ListView.builder(
-                itemCount: lista.length,
-                itemBuilder: (context, index) {
-                  final character = lista[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: CharacterTile(
-                      character: character, 
-                      onTap: () => context.go('/characters/${character.id}')
-                    ),
-                  );
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildCharactersTab(),
+          _buildGroupsTab(),
+        ],
+      ),
+      floatingActionButton: _tabController.index == 0
+          ? FloatingActionButton(
+              child: const Icon(Icons.add),
+              onPressed: () async {
+                final choice = await createOrImportOptions();
+                if (choice == 'create') {
+                  return locator<GoRouter>().go('/newcharacter');
                 }
-              );
+                if (choice == 'import') {
+                  return locator<GoRouter>().go('/importcharacter');
+                }
+              },
+            )
+          : FloatingActionButton(
+              onPressed: () => context.go('/groups/create'),
+              child: const Icon(Icons.group_add),
+            ),
+    );
+  }
+
+  Widget _buildCharactersTab() {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: StreamBuilder<List<Character>>(
+          stream: _charactersStream,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
             }
-          ),
+            if (snapshot.hasError) {
+              return ErrorPage(errorException: snapshot.error);
+            }
+
+            final lista = (snapshot.data ?? []).toList()
+              ..sort((a, b) {
+                final aName = a.name.toLowerCase();
+                final bName = b.name.toLowerCase();
+                return aName.compareTo(bName);
+              });
+
+            if (lista.isEmpty) {
+              return const Center(child: Text('No characters created.'));
+            }
+
+            return ListView.builder(
+              itemCount: lista.length,
+              itemBuilder: (context, index) {
+                final character = lista[index];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: CharacterTile(
+                    character: character,
+                    onTap: () => context.go('/characters/${character.id}'),
+                  ),
+                );
+              },
+            );
+          },
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        child: const Icon(Icons.add),
-        onPressed: () async {
-          final choice = await createOrImportOptions();
-          if(choice == 'create'){
-            return locator<GoRouter>().go('/newcharacter');
-          }
-          if(choice == 'import'){
-            return locator<GoRouter>().go('/importcharacter');
-          }
-        }
+    );
+  }
+
+  Widget _buildGroupsTab() {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: StreamBuilder<List<_GroupWithCharacters>>(
+          stream: _groupsStream,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return ErrorPage(errorException: snapshot.error);
+            }
+
+            final groups = snapshot.data ?? [];
+            if (groups.isEmpty) {
+              return const Center(child: Text('No group chats created.'));
+            }
+
+            return ListView.builder(
+              itemCount: groups.length,
+              itemBuilder: (context, index) {
+                final group = groups[index];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: GroupTile(
+                    character1: group.character1,
+                    character2: group.character2,
+                    onTap: () => context.go('/groups/${group.group.id}'),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -462,3 +567,4 @@ class _CharactersPageState extends State<CharactersPage> {
     print('--------------------------------');
   }
 }
+
