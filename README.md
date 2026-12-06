@@ -1,33 +1,22 @@
-# chatia_proj
+# DelusionAI
 
-A new Flutter project.
+Another interactive AI-powered roleplay app but with visual novel style.
+Warning: That github page is still on barebones, you won't find a complete information here.
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+This project is made entirely on Flutter and half of it is vibecoded because... yeah, I have no much free time to put effort on that.
 
 ## Expression Sheets
 
-Expression sheets belong to the **character**, not to an individual visual novel
-scenario. A character can have any number of sheets. Each VN scenario only stores
-which sheet it starts with; the player can switch to any other character sheet
-from the chat drawer.
+Expression sheets belong to the **character**, and a character can have any number of sheets. Think of them as different outfits for the same character.
 
-Manage sheets from the character profile: **Edit Character Expressions**.
-Each VN scenario stores its starting sheet; change it from the scenario menu
-(**Initial Expression Sheet**) or while editing the scenario script. The sheet
-chosen from the chat drawer is saved for that chat and restored when the chat is
-continued.
+An expression sheet contains a maximum of 7 expressions:
+```
+Neutral, happy, sad, angry, surprised, flustered, smug
+```
+
+Expression sheets can be managed from the character profile: **Edit Character Expressions**.
 
 Every sheet is a zip containing PNG files named exactly:
 
@@ -40,7 +29,7 @@ When importing a **character package**, expression zips are matched by name:
 | Zip file name                | Expression sheet |
 | ---------------------------- | ---------------- |
 | `expressions.zip`            | Character Sheet 1 (legacy standard set) |
-| `expressions +18.zip`        | Character Sheet 2 (legacy NSFW set) |
+| `expressions +18.zip`        | Character Sheet 2 (legacy nsfw set) |
 | `expressions sheet 3.zip`    | Character Sheet 3 |
 | ...                          | ... |
 | `expressions sheet 11.zip`   | Character Sheet 11 |
@@ -48,19 +37,10 @@ When importing a **character package**, expression zips are matched by name:
 `expressions_sheet_3.zip`, `expressions-sheet-3.zip` and
 `expressionssheet3.zip` are also accepted. There is no fixed upper sheet limit.
 
-Visual novel **scenario packages ignore expression archives entirely**. Scenario
-imports only restore the background and JSON greeting; expressions are managed on
-the character.
+## Visual Novel Scenarios
+They are the starting point—the context for the interaction with a character. A character can have an unlimited number of scenarios, and each scenario can include its own background image as well as a specific expression sheet for the character to use.
 
-Group chats use the expressions owned by each participating character; group
-scenarios no longer need their own uploaded expression sheets. Each group
-scenario has an **Initial Expression Sheet**, and each character's sheet chosen
-inside the group chat is saved and restored per chat (falling back to the initial
-sheet or that character's first available sheet when needed).
-
-Existing expressions are migrated from scenarios to characters on database
-upgrade. Different sheets with the same number are preserved under new sheet
-numbers, and scenarios keep their original starting sheet.
+Visual Novel Scenarios can be imported from a zip containing the JSON greeting and the background image.
 
 ## CG Scenes
 
@@ -75,8 +55,5 @@ and background but below the dialogue box.
   sent to the AI or written into the chat history.
 - Deleting a CG or its scenario also removes the associated image files.
 
-## OpenRouter Models and Providers
 
-When the OpenRouter API profile is selected, use **Browse OpenRouter Models** to search the model catalog by name, id or description. After choosing a model, the **Provider** dropdown lists every provider that serves that model.
-
-Selecting a provider whitelists only that provider for requests (`provider.only` with `allow_fallbacks: false`). Selecting **Auto** omits provider routing so OpenRouter chooses automatically.
+As for the rest, I’ll leave it to you to discover on your own for now. The app is very easy and simple to use. Someday I will add more info for that page.
