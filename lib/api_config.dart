@@ -1,4 +1,5 @@
 import 'package:chatia_proj/core/locator.dart';
+import 'package:chatia_proj/core/openrouter.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/database/database.dart' show AppSetting;
 import 'package:chatia_proj/materials/future_button.dart';
@@ -33,6 +34,9 @@ class _ApiConfigFormState extends State<ApiConfigForm> {
   //The dropdown value: the DeepSeek/OpenRouter url or 'custom'.
   String? _selectedProfile;
   bool _initialized = false;
+  List<OpenRouterProvider> _openrouterProviders = const [];
+  String _selectedProvider = '';
+  bool _loadingProviders = false;
 
   bool get _isCustomProfile => _selectedProfile == _customValue;
 
@@ -71,7 +75,13 @@ class _ApiConfigFormState extends State<ApiConfigForm> {
     _modelIdController.text = settings.modelId ?? '';
     _baseUrlController.text = settings.apiUrl ?? '';
 
+    _selectedProvider = settings.openrouterProvider ?? '' ;
     _initialized = true;
+    if (_selectedProfile == _openrouterUrl) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _refreshProvidersForCurrentModel();
+      });
+    }
   }
 
   /// One-time migration: saves the last used connection into the matching
@@ -117,20 +127,103 @@ class _ApiConfigFormState extends State<ApiConfigForm> {
 
     setState(() {
       _selectedProfile = profileValue;
+      _openrouterProviders = const [];
       if(profileValue == _deepseekUrl){
         _apiKeyController.text = settings.deepseekApiKey ?? '';
         _modelIdController.text = settings.deepseekModelId ?? '';
+        _selectedProvider = '';
       }
       else if(profileValue == _openrouterUrl){
         _apiKeyController.text = settings.openrouterApiKey ?? '';
         _modelIdController.text = settings.openrouterModelId ?? '';
+        _selectedProvider = settings.openrouterProvider ?? '';
       }
       else{
         _apiKeyController.text = settings.customApiKey ?? '';
         _modelIdController.text = settings.customModelId ?? '';
         _baseUrlController.text = settings.customApiUrl ?? '';
+        _selectedProvider = '';
       }
     });
+    if (profileValue == _openrouterUrl) {
+      _refreshProvidersForCurrentModel();
+    }
+  }
+
+  Future<void> _refreshProvidersForCurrentModel() async {
+    if (!mounted) return;
+    if (_selectedProfile != _openrouterUrl) return;
+    final modelId = _modelIdController.text.trim();
+    if (modelId.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _openrouterProviders = const [];
+          _loadingProviders = false;
+        });
+      }
+      return;
+    }
+    setState(() {
+      _loadingProviders = true;
+    });
+    try {
+      final providers = await OpenRouterApi.fetchProviders(
+        modelId,
+        apiKey: _apiKeyController.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _openrouterProviders = providers;
+        _loadingProviders = false;
+        if (_selectedProvider.isNotEmpty &&
+            !providers.any((provider) => provider.slug == _selectedProvider)) {
+          _selectedProvider = '';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadingProviders = false;
+        _openrouterProviders = const [];
+      });
+      SnackbarService.showSnackbar(
+        'Could not load OpenRouter providers: ' + e.toString(),
+      );
+    }
+  }
+
+  Future<void> _browseOpenRouterModels() async {
+    FocusScope.of(context).unfocus();
+    try {
+      final models = await OpenRouterApi.fetchModels(
+        apiKey: _apiKeyController.text.trim(),
+      );
+      if (!mounted) return;
+      if (models.isEmpty) {
+        SnackbarService.showSnackbar('No OpenRouter models were returned.');
+        return;
+      }
+      final selected = await showModalBottomSheet<OpenRouterModel>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (context) => SizedBox(
+          height: MediaQuery.of(context).size.height * 0.85,
+          child: _OpenRouterModelPicker(models: models),
+        ),
+      );
+      if (selected == null) return;
+      setState(() {
+        _modelIdController.text = selected.id;
+        _selectedProvider = '';
+        _openrouterProviders = const [];
+      });
+      await _refreshProvidersForCurrentModel();
+    } catch (e) {
+      SnackbarService.showSnackbar(
+        'Could not load OpenRouter models: ' + e.toString(),
+      );
+    }
   }
 
   void _connect() async {
@@ -145,6 +238,7 @@ class _ApiConfigFormState extends State<ApiConfigForm> {
       String? deepseekModelId;
       String? openrouterApiKey;
       String? openrouterModelId;
+      String? openrouterProvider;
       String? customApiUrl;
       String? customApiKey;
       String? customModelId;
@@ -158,6 +252,7 @@ class _ApiConfigFormState extends State<ApiConfigForm> {
         apiUrl = _openrouterUrl;
         openrouterApiKey = apiKey;
         openrouterModelId = modelId;
+        openrouterProvider = _selectedProvider;
       }
       else{
         apiUrl = _baseUrlController.text;
@@ -174,6 +269,7 @@ class _ApiConfigFormState extends State<ApiConfigForm> {
         deepseekModelId: deepseekModelId,
         openrouterApiKey: openrouterApiKey,
         openrouterModelId: openrouterModelId,
+        openrouterProvider: openrouterProvider,
         customApiUrl: customApiUrl,
         customApiKey: customApiKey,
         customModelId: customModelId,
@@ -185,7 +281,13 @@ class _ApiConfigFormState extends State<ApiConfigForm> {
         _loadedSettings = updatedSettings;
       }
 
-      final newApiSettings = ApiSettings(apiUrl: apiUrl, apiKey: apiKey, modelId: modelId, connected: false);
+      final newApiSettings = ApiSettings(
+        apiUrl: apiUrl,
+        apiKey: apiKey,
+        modelId: modelId,
+        connected: false,
+        provider: _selectedProfile == _openrouterUrl ? _selectedProvider : null,
+      );
       final connResult = await newApiSettings.connect();
       if(connResult == true){
         SnackbarService.showSnackbar("Connected");
@@ -304,6 +406,75 @@ class _ApiConfigFormState extends State<ApiConfigForm> {
                         return null;
                       },
                     ),
+                    if (_selectedProfile == _openrouterUrl) ...[
+                      const SizedBox(height: 12),
+                      FutureButton(
+                        leadingIcon: const Icon(Icons.search),
+                        onPressed: _browseOpenRouterModels,
+                        child: const Text("Browse OpenRouter Models"),
+                      ),
+                      const SizedBox(height: 16),
+                      InputDecorator(
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          labelText: "Provider",
+                          helperText: "Auto lets OpenRouter choose any available provider.",
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _selectedProvider,
+                            isExpanded: true,
+                            items: [
+                              const DropdownMenuItem<String>(
+                                value: "",
+                                child: Text("Auto (OpenRouter decides)"),
+                              ),
+                              if (_selectedProvider.isNotEmpty &&
+                                  !_openrouterProviders.any(
+                                    (provider) => provider.slug == _selectedProvider,
+                                  ))
+                                DropdownMenuItem<String>(
+                                  value: _selectedProvider,
+                                  child: Text(
+                                    _selectedProvider + " (not loaded)",
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ..._openrouterProviders.map(
+                                (provider) => DropdownMenuItem<String>(
+                                  value: provider.slug,
+                                  child: Text(
+                                    provider.name + " (" + provider.slug + ")",
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onChanged: _loadingProviders
+                                ? null
+                                : (value) {
+                                    setState(() {
+                                      _selectedProvider = value ?? "";
+                                    });
+                                  },
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: _loadingProviders || _modelIdController.text.trim().isEmpty
+                              ? null
+                              : _refreshProvidersForCurrentModel,
+                          icon: const Icon(Icons.refresh, size: 16),
+                          label: const Text("Refresh providers"),
+                        ),
+                      ),
+                      if (_loadingProviders) ...[
+                        const SizedBox(height: 8),
+                        const LinearProgressIndicator(),
+                      ],
+                    ],
                     const SizedBox(height: 24),
                     FutureButton(
                       child: const Text("Connect"),
@@ -315,6 +486,92 @@ class _ApiConfigFormState extends State<ApiConfigForm> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _OpenRouterModelPicker extends StatefulWidget {
+  final List<OpenRouterModel> models;
+
+  const _OpenRouterModelPicker({required this.models});
+
+  @override
+  State<_OpenRouterModelPicker> createState() => _OpenRouterModelPickerState();
+}
+
+class _OpenRouterModelPickerState extends State<_OpenRouterModelPicker> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = "";
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<OpenRouterModel> get _filteredModels {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) return widget.models;
+    return widget.models.where((model) {
+      return model.id.toLowerCase().contains(query) ||
+          model.name.toLowerCase().contains(query) ||
+          (model.description?.toLowerCase().contains(query) ?? false);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final models = _filteredModels;
+    return SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.search),
+                hintText: "Search OpenRouter models",
+              ),
+              onChanged: (value) => setState(() => _query = value),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                models.length.toString() + " models",
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: models.isEmpty
+                ? const Center(child: Text("No models match your search."))
+                : ListView.builder(
+                    itemCount: models.length,
+                    itemBuilder: (context, index) {
+                      final model = models[index];
+                      final contextLength = model.contextLength == null
+                          ? ""
+                          : " ? " + model.contextLength.toString() + " ctx";
+                      return ListTile(
+                        title: Text(model.name),
+                        subtitle: Text(
+                          model.id + contextLength,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => Navigator.pop(context, model),
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }

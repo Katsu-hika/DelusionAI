@@ -155,6 +155,7 @@ class AppSettings extends Table {
   TextColumn get deepseekModelId => text().named('deepseek_model_id').nullable()();
   TextColumn get openrouterApiKey => text().named('openrouter_api_key').nullable()();
   TextColumn get openrouterModelId => text().named('openrouter_model_id').nullable()();
+  TextColumn get openrouterProvider => text().named('openrouter_provider').nullable()();
   TextColumn get customApiUrl => text().named('custom_api_url').nullable()();
   TextColumn get customApiKey => text().named('custom_api_key').nullable()();
   TextColumn get customModelId => text().named('custom_model_id').nullable()();
@@ -213,7 +214,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
 
   //dart run build_runner build
@@ -272,6 +273,10 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(
               'UPDATE group_expressions SET sheet = 2 WHERE nude = 1',
             );
+          }
+          if (from < 10) {
+            // OpenRouter provider routing selection (empty/null means Auto).
+            await addColumnIfNotExists(m, appSettings, appSettings.openrouterProvider);
           }
           print("finished update");
         }

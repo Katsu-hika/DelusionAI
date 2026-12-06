@@ -1593,6 +1593,17 @@ class $AppSettingsTable extends AppSettings
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _openrouterProviderMeta =
+      const VerificationMeta('openrouterProvider');
+  @override
+  late final GeneratedColumn<String> openrouterProvider =
+      GeneratedColumn<String>(
+        'openrouter_provider',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _customApiUrlMeta = const VerificationMeta(
     'customApiUrl',
   );
@@ -1871,6 +1882,7 @@ class $AppSettingsTable extends AppSettings
     deepseekModelId,
     openrouterApiKey,
     openrouterModelId,
+    openrouterProvider,
     customApiUrl,
     customApiKey,
     customModelId,
@@ -1971,6 +1983,15 @@ class $AppSettingsTable extends AppSettings
         openrouterModelId.isAcceptableOrUnknown(
           data['openrouter_model_id']!,
           _openrouterModelIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('openrouter_provider')) {
+      context.handle(
+        _openrouterProviderMeta,
+        openrouterProvider.isAcceptableOrUnknown(
+          data['openrouter_provider']!,
+          _openrouterProviderMeta,
         ),
       );
     }
@@ -2160,6 +2181,10 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.string,
         data['${effectivePrefix}openrouter_model_id'],
       ),
+      openrouterProvider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}openrouter_provider'],
+      ),
       customApiUrl: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}custom_api_url'],
@@ -2317,6 +2342,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   final String? deepseekModelId;
   final String? openrouterApiKey;
   final String? openrouterModelId;
+  final String? openrouterProvider;
   final String? customApiUrl;
   final String? customApiKey;
   final String? customModelId;
@@ -2351,6 +2377,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     this.deepseekModelId,
     this.openrouterApiKey,
     this.openrouterModelId,
+    this.openrouterProvider,
     this.customApiUrl,
     this.customApiKey,
     this.customModelId,
@@ -2403,6 +2430,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     }
     if (!nullToAbsent || openrouterModelId != null) {
       map['openrouter_model_id'] = Variable<String>(openrouterModelId);
+    }
+    if (!nullToAbsent || openrouterProvider != null) {
+      map['openrouter_provider'] = Variable<String>(openrouterProvider);
     }
     if (!nullToAbsent || customApiUrl != null) {
       map['custom_api_url'] = Variable<String>(customApiUrl);
@@ -2500,6 +2530,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       openrouterModelId: openrouterModelId == null && nullToAbsent
           ? const Value.absent()
           : Value(openrouterModelId),
+      openrouterProvider: openrouterProvider == null && nullToAbsent
+          ? const Value.absent()
+          : Value(openrouterProvider),
       customApiUrl: customApiUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(customApiUrl),
@@ -2566,6 +2599,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       openrouterModelId: serializer.fromJson<String?>(
         json['openrouterModelId'],
       ),
+      openrouterProvider: serializer.fromJson<String?>(
+        json['openrouterProvider'],
+      ),
       customApiUrl: serializer.fromJson<String?>(json['customApiUrl']),
       customApiKey: serializer.fromJson<String?>(json['customApiKey']),
       customModelId: serializer.fromJson<String?>(json['customModelId']),
@@ -2613,6 +2649,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       'deepseekModelId': serializer.toJson<String?>(deepseekModelId),
       'openrouterApiKey': serializer.toJson<String?>(openrouterApiKey),
       'openrouterModelId': serializer.toJson<String?>(openrouterModelId),
+      'openrouterProvider': serializer.toJson<String?>(openrouterProvider),
       'customApiUrl': serializer.toJson<String?>(customApiUrl),
       'customApiKey': serializer.toJson<String?>(customApiKey),
       'customModelId': serializer.toJson<String?>(customModelId),
@@ -2652,6 +2689,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     Value<String?> deepseekModelId = const Value.absent(),
     Value<String?> openrouterApiKey = const Value.absent(),
     Value<String?> openrouterModelId = const Value.absent(),
+    Value<String?> openrouterProvider = const Value.absent(),
     Value<String?> customApiUrl = const Value.absent(),
     Value<String?> customApiKey = const Value.absent(),
     Value<String?> customModelId = const Value.absent(),
@@ -2696,6 +2734,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     openrouterModelId: openrouterModelId.present
         ? openrouterModelId.value
         : this.openrouterModelId,
+    openrouterProvider: openrouterProvider.present
+        ? openrouterProvider.value
+        : this.openrouterProvider,
     customApiUrl: customApiUrl.present ? customApiUrl.value : this.customApiUrl,
     customApiKey: customApiKey.present ? customApiKey.value : this.customApiKey,
     customModelId: customModelId.present
@@ -2756,6 +2797,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       openrouterModelId: data.openrouterModelId.present
           ? data.openrouterModelId.value
           : this.openrouterModelId,
+      openrouterProvider: data.openrouterProvider.present
+          ? data.openrouterProvider.value
+          : this.openrouterProvider,
       customApiUrl: data.customApiUrl.present
           ? data.customApiUrl.value
           : this.customApiUrl,
@@ -2831,6 +2875,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           ..write('deepseekModelId: $deepseekModelId, ')
           ..write('openrouterApiKey: $openrouterApiKey, ')
           ..write('openrouterModelId: $openrouterModelId, ')
+          ..write('openrouterProvider: $openrouterProvider, ')
           ..write('customApiUrl: $customApiUrl, ')
           ..write('customApiKey: $customApiKey, ')
           ..write('customModelId: $customModelId, ')
@@ -2870,6 +2915,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     deepseekModelId,
     openrouterApiKey,
     openrouterModelId,
+    openrouterProvider,
     customApiUrl,
     customApiKey,
     customModelId,
@@ -2908,6 +2954,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           other.deepseekModelId == this.deepseekModelId &&
           other.openrouterApiKey == this.openrouterApiKey &&
           other.openrouterModelId == this.openrouterModelId &&
+          other.openrouterProvider == this.openrouterProvider &&
           other.customApiUrl == this.customApiUrl &&
           other.customApiKey == this.customApiKey &&
           other.customModelId == this.customModelId &&
@@ -2944,6 +2991,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   final Value<String?> deepseekModelId;
   final Value<String?> openrouterApiKey;
   final Value<String?> openrouterModelId;
+  final Value<String?> openrouterProvider;
   final Value<String?> customApiUrl;
   final Value<String?> customApiKey;
   final Value<String?> customModelId;
@@ -2978,6 +3026,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.deepseekModelId = const Value.absent(),
     this.openrouterApiKey = const Value.absent(),
     this.openrouterModelId = const Value.absent(),
+    this.openrouterProvider = const Value.absent(),
     this.customApiUrl = const Value.absent(),
     this.customApiKey = const Value.absent(),
     this.customModelId = const Value.absent(),
@@ -3013,6 +3062,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.deepseekModelId = const Value.absent(),
     this.openrouterApiKey = const Value.absent(),
     this.openrouterModelId = const Value.absent(),
+    this.openrouterProvider = const Value.absent(),
     this.customApiUrl = const Value.absent(),
     this.customApiKey = const Value.absent(),
     this.customModelId = const Value.absent(),
@@ -3048,6 +3098,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Expression<String>? deepseekModelId,
     Expression<String>? openrouterApiKey,
     Expression<String>? openrouterModelId,
+    Expression<String>? openrouterProvider,
     Expression<String>? customApiUrl,
     Expression<String>? customApiKey,
     Expression<String>? customModelId,
@@ -3083,6 +3134,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       if (deepseekModelId != null) 'deepseek_model_id': deepseekModelId,
       if (openrouterApiKey != null) 'openrouter_api_key': openrouterApiKey,
       if (openrouterModelId != null) 'openrouter_model_id': openrouterModelId,
+      if (openrouterProvider != null) 'openrouter_provider': openrouterProvider,
       if (customApiUrl != null) 'custom_api_url': customApiUrl,
       if (customApiKey != null) 'custom_api_key': customApiKey,
       if (customModelId != null) 'custom_model_id': customModelId,
@@ -3124,6 +3176,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Value<String?>? deepseekModelId,
     Value<String?>? openrouterApiKey,
     Value<String?>? openrouterModelId,
+    Value<String?>? openrouterProvider,
     Value<String?>? customApiUrl,
     Value<String?>? customApiKey,
     Value<String?>? customModelId,
@@ -3159,6 +3212,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       deepseekModelId: deepseekModelId ?? this.deepseekModelId,
       openrouterApiKey: openrouterApiKey ?? this.openrouterApiKey,
       openrouterModelId: openrouterModelId ?? this.openrouterModelId,
+      openrouterProvider: openrouterProvider ?? this.openrouterProvider,
       customApiUrl: customApiUrl ?? this.customApiUrl,
       customApiKey: customApiKey ?? this.customApiKey,
       customModelId: customModelId ?? this.customModelId,
@@ -3217,6 +3271,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     }
     if (openrouterModelId.present) {
       map['openrouter_model_id'] = Variable<String>(openrouterModelId.value);
+    }
+    if (openrouterProvider.present) {
+      map['openrouter_provider'] = Variable<String>(openrouterProvider.value);
     }
     if (customApiUrl.present) {
       map['custom_api_url'] = Variable<String>(customApiUrl.value);
@@ -3329,6 +3386,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
           ..write('deepseekModelId: $deepseekModelId, ')
           ..write('openrouterApiKey: $openrouterApiKey, ')
           ..write('openrouterModelId: $openrouterModelId, ')
+          ..write('openrouterProvider: $openrouterProvider, ')
           ..write('customApiUrl: $customApiUrl, ')
           ..write('customApiKey: $customApiKey, ')
           ..write('customModelId: $customModelId, ')
@@ -8384,6 +8442,7 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<String?> deepseekModelId,
       Value<String?> openrouterApiKey,
       Value<String?> openrouterModelId,
+      Value<String?> openrouterProvider,
       Value<String?> customApiUrl,
       Value<String?> customApiKey,
       Value<String?> customModelId,
@@ -8420,6 +8479,7 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<String?> deepseekModelId,
       Value<String?> openrouterApiKey,
       Value<String?> openrouterModelId,
+      Value<String?> openrouterProvider,
       Value<String?> customApiUrl,
       Value<String?> customApiKey,
       Value<String?> customModelId,
@@ -8516,6 +8576,11 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<String> get openrouterModelId => $composableBuilder(
     column: $table.openrouterModelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get openrouterProvider => $composableBuilder(
+    column: $table.openrouterProvider,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8718,6 +8783,11 @@ class $$AppSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get openrouterProvider => $composableBuilder(
+    column: $table.openrouterProvider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get customApiUrl => $composableBuilder(
     column: $table.customApiUrl,
     builder: (column) => ColumnOrderings(column),
@@ -8903,6 +8973,11 @@ class $$AppSettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get openrouterProvider => $composableBuilder(
+    column: $table.openrouterProvider,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get customApiUrl => $composableBuilder(
     column: $table.customApiUrl,
     builder: (column) => column,
@@ -9078,6 +9153,7 @@ class $$AppSettingsTableTableManager
                 Value<String?> deepseekModelId = const Value.absent(),
                 Value<String?> openrouterApiKey = const Value.absent(),
                 Value<String?> openrouterModelId = const Value.absent(),
+                Value<String?> openrouterProvider = const Value.absent(),
                 Value<String?> customApiUrl = const Value.absent(),
                 Value<String?> customApiKey = const Value.absent(),
                 Value<String?> customModelId = const Value.absent(),
@@ -9112,6 +9188,7 @@ class $$AppSettingsTableTableManager
                 deepseekModelId: deepseekModelId,
                 openrouterApiKey: openrouterApiKey,
                 openrouterModelId: openrouterModelId,
+                openrouterProvider: openrouterProvider,
                 customApiUrl: customApiUrl,
                 customApiKey: customApiKey,
                 customModelId: customModelId,
@@ -9148,6 +9225,7 @@ class $$AppSettingsTableTableManager
                 Value<String?> deepseekModelId = const Value.absent(),
                 Value<String?> openrouterApiKey = const Value.absent(),
                 Value<String?> openrouterModelId = const Value.absent(),
+                Value<String?> openrouterProvider = const Value.absent(),
                 Value<String?> customApiUrl = const Value.absent(),
                 Value<String?> customApiKey = const Value.absent(),
                 Value<String?> customModelId = const Value.absent(),
@@ -9182,6 +9260,7 @@ class $$AppSettingsTableTableManager
                 deepseekModelId: deepseekModelId,
                 openrouterApiKey: openrouterApiKey,
                 openrouterModelId: openrouterModelId,
+                openrouterProvider: openrouterProvider,
                 customApiUrl: customApiUrl,
                 customApiKey: customApiKey,
                 customModelId: customModelId,

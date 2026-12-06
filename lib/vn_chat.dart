@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:chatia_proj/core/expression_sheets.dart';
+import 'package:chatia_proj/core/openrouter.dart';
 import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/database/database.dart' show AppSetting;
@@ -1157,6 +1158,20 @@ EXAMPLE JSON OUTPUT:
     return response;
   }
 
+  Map<String, dynamic> _buildChatExtraParams(AppSetting appSettings) {
+    final Map<String, dynamic> extra = {
+      'thinking': {'type': enableThinking ? 'enabled' : 'disabled'},
+    };
+    if (isOpenRouterApiUrl(appSettings.apiUrl)) {
+      final Map<String, dynamic>? routing =
+          openRouterProviderRouting(appSettings.openrouterProvider);
+      if (routing != null) {
+        extra['provider'] = routing;
+      }
+    }
+    return extra;
+  }
+
   Future<OpenAIChatCompletionModel> sendAndWaitReply(AppSetting appSettings, Character character) async{
     //manda o openaichatlog
     OpenAI.baseUrl = appSettings.apiUrl ?? "";
@@ -1171,7 +1186,7 @@ EXAMPLE JSON OUTPUT:
       frequencyPenalty: appSettings.frequencyPenalty,
       messages: _openAIChatLog,
       responseFormat: {'type':'json_object'},
-      extraParams: {'thinking':{"type": enableThinking ? "enabled" : "disabled"}}
+      extraParams: _buildChatExtraParams(appSettings)
     );
     return response;
   }
