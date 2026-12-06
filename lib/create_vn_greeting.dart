@@ -19,6 +19,33 @@ class CreateVnGreetingPage extends StatefulWidget {
 class _CreateVnGreetingPageState extends State<CreateVnGreetingPage> {
   final List<_GreetingEntry> _entries = [_GreetingEntry()];
   final TextEditingController summaryController = TextEditingController();
+  List<int> _availableSheets = const [];
+  int _startingSheet = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSheetOptions();
+  }
+
+  Future<void> _loadSheetOptions() async {
+    final List<int> sheets = await locator<AlternateGreetingsRepository>()
+        .getCharacterExpressionSheets(widget.characterId);
+    if (!mounted) return;
+    setState(() {
+      _availableSheets = sheets;
+      if (sheets.isNotEmpty && !sheets.contains(_startingSheet)) {
+        _startingSheet = sheets.first;
+      }
+    });
+  }
+
+  List<int> get _sheetOptions {
+    final Set<int> values = <int>{..._availableSheets, _startingSheet};
+    if (values.isEmpty) values.add(1);
+    final List<int> sorted = values.toList()..sort();
+    return sorted;
+  }
 
   @override
   void dispose() {
@@ -62,6 +89,33 @@ class _CreateVnGreetingPageState extends State<CreateVnGreetingPage> {
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
                         hint: Text("Give a title or synopsis of the visual novel in a short sentence."),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text("Starting Expression Sheet", style: TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    InputDecorator(
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        helperText: "The chat will start with this expression sheet. You can change it later in the chat drawer.",
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          value: _startingSheet,
+                          isExpanded: true,
+                          items: _sheetOptions.map((int sheet) {
+                            return DropdownMenuItem<int>(
+                              value: sheet,
+                              child: Text('Expression Sheet $sheet'),
+                            );
+                          }).toList(),
+                          onChanged: (int? value) {
+                            if (value == null) return;
+                            setState(() {
+                              _startingSheet = value;
+                            });
+                          },
+                        ),
                       ),
                     ),
                   ],
@@ -156,7 +210,8 @@ class _CreateVnGreetingPageState extends State<CreateVnGreetingPage> {
       final vnGreeting = VisualNovelScenarioModel(
         characterId: widget.characterId,
         content: jsonString,
-        scenarioSummary: summaryController.text
+        scenarioSummary: summaryController.text,
+        startingExpressionSheet: _startingSheet,
       );
       //salva no banco
       await locator<AlternateGreetingsRepository>().saveVisualNovelGreeting(vnGreeting);

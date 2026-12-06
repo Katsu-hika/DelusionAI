@@ -3,13 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:chatia_proj/core/expression_sheet_import.dart';
 import 'package:chatia_proj/core/expression_sheets.dart';
 import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/materials/custom_text_button.dart';
 import 'package:chatia_proj/materials/error_page.dart';
-import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
 import 'package:chatia_proj/models/vn_message.dart';
 import 'package:chatia_proj/repository/alternate_greetings_repository.dart';
@@ -85,12 +83,12 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
                             child: Text("Edit Background"),
                           ),
                           const PopupMenuItem<String>(
-                            value: 'edit cg scenes',
-                            child: Text("Edit CG Scenes"),
+                            value: 'initial expression sheet',
+                            child: Text("Initial Expression Sheet"),
                           ),
                           const PopupMenuItem<String>(
-                            value: 'edit expressions',
-                            child: Text("Edit Character Expressions"),
+                            value: 'edit cg scenes',
+                            child: Text("Edit CG Scenes"),
                           ),
                           const PopupMenuItem<String>(
                             value: 'delete visual novel',
@@ -104,11 +102,11 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
                           if(value == 'edit background'){
                             return locator<GoRouter>().go("/characters/${widget.characterId}/visualnovelgreetings/background/${vnGreetings[index].id!}");
                           }
+                          if(value == 'initial expression sheet'){
+                            return _pickInitialExpressionSheet(vnGreetings[index]);
+                          }
                           if(value == 'edit cg scenes'){
                             return locator<GoRouter>().go("/characters/${widget.characterId}/visualnovelgreetings/cg/${vnGreetings[index].id!}");
-                          }
-                          if(value == 'edit expressions'){
-                            return locator<GoRouter>().go("/characters/${widget.characterId}/visualnovelgreetings/expressions/${vnGreetings[index].id!}");
                           }
                           if(value == 'delete visual novel'){
                             return confirmDelete(vnGreetings[index].id!);
@@ -133,6 +131,86 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
           }
         }, child: const Icon(Icons.add)),
     );
+  }
+
+  Future<void> _pickInitialExpressionSheet(
+    VisualNovelScenarioModel vnScenario,
+  ) async {
+    final repo = locator<AlternateGreetingsRepository>();
+    final List<int> availableSheets =
+        await repo.getCharacterExpressionSheets(widget.characterId);
+    if (!mounted) return;
+    if (availableSheets.isEmpty) {
+      SnackbarService.showSnackbar(
+        "This character has no expression sheets yet. Add them from the character profile first.",
+      );
+      return;
+    }
+
+    final Set<int> options = <int>{
+      ...availableSheets,
+      vnScenario.startingExpressionSheet,
+    };
+    final List<int> sortedOptions = options.toList()..sort();
+    final int? selected = await showDialog<int>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Initial Expression Sheet'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: sortedOptions.map((int sheet) {
+                final bool isCurrent =
+                    sheet == vnScenario.startingExpressionSheet;
+                final bool isAvailable = availableSheets.contains(sheet);
+                return ListTile(
+                  leading: Icon(
+                    isCurrent ? Icons.check_circle : Icons.layers_outlined,
+                  ),
+                  title: Text(expressionSheetLabel(sheet)),
+                  subtitle: isAvailable
+                      ? null
+                      : const Text('This sheet is no longer uploaded.'),
+                  onTap: () => Navigator.pop(context, sheet),
+                );
+              }).toList(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || selected == null) return;
+    if (selected == vnScenario.startingExpressionSheet) return;
+
+    try {
+      await repo.updateVisualNovel(
+        VisualNovelScenarioModel(
+          id: vnScenario.id,
+          characterId: vnScenario.characterId,
+          content: vnScenario.content,
+          scenarioSummary: vnScenario.scenarioSummary,
+          backgroundImgPath: vnScenario.backgroundImgPath,
+          startingExpressionSheet: selected,
+        ),
+      );
+      if (!mounted) return;
+      SnackbarService.showSnackbar(
+        'Initial expression sheet set to ${expressionSheetLabel(selected)}.',
+      );
+    } catch (e) {
+      SnackbarService.showSnackbar(
+        'Could not update the initial expression sheet: $e',
+      );
+    }
   }
 
   Future<String?> _createOrImportOptions() async {
@@ -272,7 +350,6 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
 
       ArchiveFile? backgroundArchiveFile;
       ArchiveFile? greetingArchiveFile;
-      final Map<int, ArchiveFile> expressionArchives = <int, ArchiveFile>{};
 
       //itera cada arquivo
       for(var file in archive){
@@ -282,12 +359,6 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
         }
         else if (file.isFile && lowerName.endsWith('.json')) {
           greetingArchiveFile = file;
-        }
-        else if (file.isFile && lowerName.endsWith('.zip')) {
-          final int? sheet = expressionSheetFromZipFileName(file.name);
-          if (sheet != null) {
-            expressionArchives[sheet] = file;
-          }
         }
       }
 
@@ -328,31 +399,10 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
         backgroundImgPath: bannerPathFinal,
       );
       //salva no banco
-      final int vnScenarioId = await locator<AlternateGreetingsRepository>().saveVisualNovelGreeting(vnGreeting);
+      await locator<AlternateGreetingsRepository>().saveVisualNovelGreeting(vnGreeting);
 
-      // Importa todas as expression sheets presentes no pacote. As sheets são
-      // opcionais, então pacotes antigos (expressions.zip / expressions +18.zip)
-      // e novos (expressions sheet 3.zip ... 10) funcionam do mesmo jeito.
-      final List<MapEntry<int, ArchiveFile>> sheetEntries =
-          expressionArchives.entries.toList()
-            ..sort((a, b) => a.key.compareTo(b.key));
-      for (final MapEntry<int, ArchiveFile> entry in sheetEntries) {
-        final List<File?> files = await extractExpressionSheetFiles(
-          zipBytes: entry.value.content as List<int>,
-          tempDir: tempDir,
-          sheet: entry.key,
-        );
-        final List<ExpressionModel> expressions = await buildExpressionModels(
-          files: files,
-          vnScenarioId: vnScenarioId,
-          sheet: entry.key,
-        );
-        if (expressions.isEmpty) {
-          continue;
-        }
-        await locator<AlternateGreetingsRepository>()
-            .updateVnExpressionsSimple(vnScenarioId, expressions, entry.key);
-      }
+      // Scenario packages no longer import expressions; expressions belong
+      // to the character and are managed from the character profile.
       SnackbarService.showSnackbar("Scenario Imported");
     }
 

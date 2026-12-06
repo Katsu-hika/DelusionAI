@@ -15,6 +15,7 @@ import 'package:chatia_proj/materials/streaming_markup_parser.dart';
 import 'package:chatia_proj/materials/future_icon_button.dart';
 import 'package:chatia_proj/materials/vn_character_sprite.dart';
 import 'package:chatia_proj/materials/vn_chatbox.dart';
+import 'package:chatia_proj/materials/vn_inline_reply_input.dart';
 import 'package:chatia_proj/materials/vn_ui_button.dart';
 import 'package:chatia_proj/models/cg_scene.dart';
 import 'package:chatia_proj/models/character.dart';
@@ -32,7 +33,7 @@ import 'package:go_router/go_router.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 
 /// Sentença contida em uma mensagem
-class VnSentence{
+class VnSentence {
   final String name;
   final bool isPersona;
   final String sentence;
@@ -40,35 +41,38 @@ class VnSentence{
 
   VnSentence({
     required this.name,
-    required this.isPersona, 
-    required this.sentence, 
+    required this.isPersona,
+    required this.sentence,
     this.expression,
   });
 }
 
-class VnDisplay{
+class VnDisplay {
   final List<VnSentence> vnSentences;
   final int sheet;
 
   VnDisplay({required this.vnSentences, required this.sheet});
 
-  String getCharacterName(){
+  String getCharacterName() {
     return vnSentences.first.name;
   }
 
-  bool isSentencesFromPersona(){
+  bool isSentencesFromPersona() {
     return vnSentences.first.isPersona;
   }
 }
 
-class ExpressionSettings{
+class ExpressionSettings {
   final bool enable;
   final int sheet;
 
   ExpressionSettings({required this.enable, required this.sheet});
 
-  ExpressionSettings copyWith({bool? enable, int? sheet}){
-    return ExpressionSettings(enable: enable ?? this.enable, sheet: sheet ?? this.sheet);
+  ExpressionSettings copyWith({bool? enable, int? sheet}) {
+    return ExpressionSettings(
+      enable: enable ?? this.enable,
+      sheet: sheet ?? this.sheet,
+    );
   }
 }
 
@@ -93,10 +97,10 @@ class _VnChatPageState extends State<VnChatPage> {
   //bool to control the visibility of the dialogbox
   bool _isDialogBoxVisible = true;
 
-  //whether the chat log overlay or the reply bottom sheet is currently open.
+  //whether the chat log overlay or the inline reply composer is currently open.
   //All tap/drag commands are ignored while one of them is on screen.
   bool _isLogOpen = false;
-  bool _isReplySheetOpen = false;
+  bool _isSendingReply = false;
 
   //Accumulated vertical drag distance, used to reliably detect the drag
   //direction (works for both slow drags and quick flicks).
@@ -110,24 +114,28 @@ class _VnChatPageState extends State<VnChatPage> {
   CustomTextStyle? _chatStyle;
 
   //bool to control thinking mode
-  bool enableThinking = true; 
+  bool enableThinking = true;
 
   //textcontroller for chat input
   final TextEditingController _chatInputController = TextEditingController();
 
   //persistent OpenAI chat log
-  List<OpenAIChatCompletionChoiceMessageModel> _openAIChatLog = List.empty(growable: true);
+  List<OpenAIChatCompletionChoiceMessageModel> _openAIChatLog = List.empty(
+    growable: true,
+  );
 
   //persistent VN chat log
   List<VnSentence> _vnChatLog = List.empty(growable: true);
 
   //toggle expressions sprites
-  ValueNotifier<ExpressionSettings> enableExpressions = ValueNotifier(ExpressionSettings(enable: true, sheet: 1));
+  ValueNotifier<ExpressionSettings> enableExpressions = ValueNotifier(
+    ExpressionSettings(enable: true, sheet: 1),
+  );
 
-  //notify listeners when AI response is ready. 
-  //Null means there is no AI response being processed. 
+  //notify listeners when AI response is ready.
+  //Null means there is no AI response being processed.
   //false means there an AI response being processed.
-  //true means there is an AI response already processed. 
+  //true means there is an AI response already processed.
   ValueNotifier<bool?> botResponseReady = ValueNotifier(null);
 
   //Screen size
@@ -145,7 +153,6 @@ class _VnChatPageState extends State<VnChatPage> {
   final vnSpriteController = VnCharacterSpriteController();
   final vnChatBoxController = VnChatBoxController();
 
-  
   //core variables to be loaded once after FutureBuilder.
   VnChatState? vnChatState;
   late AppSetting appSettings;
@@ -218,16 +225,17 @@ EXAMPLE JSON OUTPUT:
 6. During any intimate or sexual scene, all of {{char}}'s moans, gasps, whimpers, cries, and sounds must appear directly in the text as onomatopoeia. The sounds should feel organic to the moment, vary length, pitch, and beathiness.
 7. Prioritize Story Flow: This is a creative freeform. No need to systematically address everything from last messages; unaddressed elements may remain that way by design.
 8. Build Original Prose and avoid repetition: Actively break patterns and parallelisms from your previous responses by varying sentence structures, lines, rhythms, formats, openings, and closures.''';
-  
+
   @override
-  void initState(){
+  void initState() {
     super.initState();
-    _vnChatStateFuture = locator<ChatRepository>()
-      .getVnChatStateRedux(widget.chatId);
+    _vnChatStateFuture = locator<ChatRepository>().getVnChatStateRedux(
+      widget.chatId,
+    );
   }
 
   @override
-  void dispose(){
+  void dispose() {
     _chatInputController.dispose();
     vnChatBoxController.dispose();
     vnSpriteController.dispose();
@@ -250,8 +258,8 @@ EXAMPLE JSON OUTPUT:
 
   void _onVerticalDragEnd(DragEndDetails details) {
     //Todos os comandos de gesto são ignorados enquanto o log ou o bottom
-    //sheet de resposta estiverem abertos.
-    if(_isLogOpen || _isReplySheetOpen) return;
+    //de resposta estiverem abertos.
+    if (_isLogOpen || _isSendingReply) return;
 
     final velocity = details.primaryVelocity ?? 0;
     final double delta = _verticalDragDelta;
@@ -259,8 +267,8 @@ EXAMPLE JSON OUTPUT:
 
     //Arrastou para baixo (ou um flick rápido para baixo): esconde a caixa.
     //Se a caixa já estiver escondida, não faz nada.
-    if(delta > 50 || velocity > 300){
-      if(_isDialogBoxVisible){
+    if (delta > 50 || velocity > 300) {
+      if (_isDialogBoxVisible) {
         setState(() {
           _isDialogBoxVisible = false;
         });
@@ -270,151 +278,188 @@ EXAMPLE JSON OUTPUT:
 
     //Arrastou para cima (ou um flick rápido para cima): se a caixa estiver
     //escondida, mostra-a; senão, abre o log.
-    if(delta < -50 || velocity < -300){
-      if(!_isDialogBoxVisible){
+    if (delta < -50 || velocity < -300) {
+      if (!_isDialogBoxVisible) {
         setState(() {
           _isDialogBoxVisible = true;
         });
-      }
-      else{
+      } else {
         openLog();
       }
     }
   }
 
-  List<VnSentence> createVNChatLog(List<VnMessage> vnMessages){
+  List<VnSentence> createVNChatLog(List<VnMessage> vnMessages) {
     List<VnSentence> vnChatLog = List.empty(growable: true);
     String jsonString = "";
     Map<String, dynamic> decodedJson = {};
     List<dynamic> sequenceList = [];
-    try{
-      for(var message in vnMessages){
+    try {
+      for (var message in vnMessages) {
         final formattedContent = message.content
-          .replaceAll("<BOT>", character.name)
-          .replaceAll("{{char}}", character.name)
-          .replaceAll("<USER>", userPersona.name)
-          .replaceAll("{{user}}", userPersona.name);
-        if(message.isPersona){
+            .replaceAll("<BOT>", character.name)
+            .replaceAll("{{char}}", character.name)
+            .replaceAll("<USER>", userPersona.name)
+            .replaceAll("{{user}}", userPersona.name);
+        if (message.isPersona) {
           vnChatLog.add(
             VnSentence(
-              name: userPersona.name, 
+              name: userPersona.name,
               isPersona: userPersona.isPersona,
               sentence: formattedContent,
             ),
           );
-        }
-        else{
+        } else {
           jsonString = formattedContent;
           // 2. Transforma a string em um Map do Dart
           decodedJson = jsonDecode(jsonString);
           // 3. Pega a lista dentro da chave 'vn_sequence'
           sequenceList = decodedJson['vn_sequence'];
           // 4. Converte cada item da lista em um objeto VnSentence
-          for(var sequence in sequenceList){
-            final expression = expressions.where((expression) => expression.name == sequence['expression'] && expression.sheet == enableExpressions.value.sheet).firstOrNull;
+          for (var sequence in sequenceList) {
+            final expression = expressions
+                .where(
+                  (expression) =>
+                      expression.name == sequence['expression'] &&
+                      expression.sheet == enableExpressions.value.sheet,
+                )
+                .firstOrNull;
             vnChatLog.add(
               VnSentence(
                 name: character.name,
                 isPersona: character.isPersona,
                 sentence: sequence['text'],
-                expression: expression == null ? null : File(expression.expressionImgPath),
-              )
+                expression: expression == null
+                    ? null
+                    : File(expression.expressionImgPath),
+              ),
             );
           }
         }
       }
-    }
-    catch(e){
-      throw Exception("An error ocurred on building the VN chat log.\nDebug results:\nString JsonString = $jsonString\nMap<String, dynamic> decodedJson = ${decodedJson.toString()}\nList<dynamic> sequenceList = ${sequenceList.toString()}");
+    } catch (e) {
+      throw Exception(
+        "An error ocurred on building the VN chat log.\nDebug results:\nString JsonString = $jsonString\nMap<String, dynamic> decodedJson = ${decodedJson.toString()}\nList<dynamic> sequenceList = ${sequenceList.toString()}",
+      );
     }
     return vnChatLog;
   }
 
-  VnDisplay createVNSentencesFromOpenAIMessage(Character character, OpenAIChatCompletionModel openAIMessage){
-    VnDisplay vnSentences = VnDisplay(vnSentences: List.empty(growable: true), sheet: enableExpressions.value.sheet);
-    
+  VnDisplay createVNSentencesFromOpenAIMessage(
+    Character character,
+    OpenAIChatCompletionModel openAIMessage,
+  ) {
+    VnDisplay vnSentences = VnDisplay(
+      vnSentences: List.empty(growable: true),
+      sheet: enableExpressions.value.sheet,
+    );
+
     String? jsonString = openAIMessage.choices[0].message.content?.first.text;
-    if(jsonString != null){
+    if (jsonString != null) {
       // 2. Transforma a string em um Map do Dart
-      try{
+      try {
         Map<String, dynamic> decodedJson = jsonDecode(jsonString);
         // 3. Pega a lista dentro da chave 'vn_sequence'
         List<dynamic> sequenceList = decodedJson['vn_sequence'];
         // 4. Converte cada item da lista em um objeto VnSentence
-        for(var sequence in sequenceList){
+        for (var sequence in sequenceList) {
           ExpressionModel? expression;
-          if(sequence['expression'] != "none"){
-            expression = expressions.where((expression) => expression.name == sequence['expression'] && expression.sheet == enableExpressions.value.sheet).firstOrNull;
+          if (sequence['expression'] != "none") {
+            expression = expressions
+                .where(
+                  (expression) =>
+                      expression.name == sequence['expression'] &&
+                      expression.sheet == enableExpressions.value.sheet,
+                )
+                .firstOrNull;
           }
           vnSentences.vnSentences.add(
             VnSentence(
-              name: character.name, 
+              name: character.name,
               isPersona: character.isPersona,
               sentence: sequence['text'],
-              expression: expression == null ? null : File(expression.expressionImgPath),
+              expression: expression == null
+                  ? null
+                  : File(expression.expressionImgPath),
             ),
           );
         }
-      }
-      catch(e){
+      } catch (e) {
         debugPrint("Erro ao converter openaimessage para vnsentence: $e");
-        throw Exception("An error ocurred on converting the AI message to VN sentence.\nThe AI message that failed to convert: ${openAIMessage.choices[0].message.content?[0].text}");
+        throw Exception(
+          "An error ocurred on converting the AI message to VN sentence.\nThe AI message that failed to convert: ${openAIMessage.choices[0].message.content?[0].text}",
+        );
       }
     }
     return vnSentences;
   }
 
-  VnDisplay createVNSentencesFromMessage(String vnMessageContent){
-    VnDisplay vnLastSentences = VnDisplay(vnSentences: List.empty(growable: true), sheet: enableExpressions.value.sheet);
+  VnDisplay createVNSentencesFromMessage(String vnMessageContent) {
+    VnDisplay vnLastSentences = VnDisplay(
+      vnSentences: List.empty(growable: true),
+      sheet: enableExpressions.value.sheet,
+    );
     final formattedContent = vnMessageContent
-      .replaceAll("<BOT>", character.name)
-      .replaceAll("{{char}}", character.name)
-      .replaceAll("<USER>", userPersona.name)
-      .replaceAll("{{user}}", userPersona.name);
+        .replaceAll("<BOT>", character.name)
+        .replaceAll("{{char}}", character.name)
+        .replaceAll("<USER>", userPersona.name)
+        .replaceAll("{{user}}", userPersona.name);
 
     String jsonString = formattedContent;
     // 2. Transforma a string em um Map do Dart
-    try{
+    try {
       Map<String, dynamic> decodedJson = jsonDecode(jsonString);
       // 3. Pega a lista dentro da chave 'vn_sequence'
       List<dynamic> sequenceList = decodedJson['vn_sequence'];
       // 4. Converte cada item da lista em um objeto VnSentence
-      for(var sequence in sequenceList){
+      for (var sequence in sequenceList) {
         ExpressionModel? expression;
-        if(sequence['expression'] != "none"){
-          expression = expressions.where((expression) => expression.name == sequence['expression'] && expression.sheet == enableExpressions.value.sheet).firstOrNull;
+        if (sequence['expression'] != "none") {
+          expression = expressions
+              .where(
+                (expression) =>
+                    expression.name == sequence['expression'] &&
+                    expression.sheet == enableExpressions.value.sheet,
+              )
+              .firstOrNull;
         }
         vnLastSentences.vnSentences.add(
           VnSentence(
             name: character.name,
-            isPersona: character.isPersona, 
+            isPersona: character.isPersona,
             sentence: sequence['text'],
-            expression: expression == null ? null : File(expression.expressionImgPath),
+            expression: expression == null
+                ? null
+                : File(expression.expressionImgPath),
           ),
         );
       }
-    }
-    catch(e){
-      throw Exception("Error on building VN Sentences from database message\nThe message that failed to build: $vnMessageContent");
+    } catch (e) {
+      throw Exception(
+        "Error on building VN Sentences from database message\nThe message that failed to build: $vnMessageContent",
+      );
     }
     return vnLastSentences;
   }
 
-      
-
   /// Create an individual chatlog for AI consumption. (Add main prompt + character + user persona + chatlog if exists)
-  List<OpenAIChatCompletionChoiceMessageModel> createOpenAIChatLog(String? guidelines, List<VnMessage> vnMessages){
+  List<OpenAIChatCompletionChoiceMessageModel> createOpenAIChatLog(
+    String? guidelines,
+    List<VnMessage> vnMessages,
+  ) {
     // Initialize system prompt
     var promptBuffer = StringBuffer();
     // Initialize the openaichatlog
-    List<OpenAIChatCompletionChoiceMessageModel> entryList = List.empty(growable: true);
-    if(guidelines != null && guidelines.isNotEmpty){
+    List<OpenAIChatCompletionChoiceMessageModel> entryList = List.empty(
+      growable: true,
+    );
+    if (guidelines != null && guidelines.isNotEmpty) {
       //format guidelines
       String formattedGuidelines = guidelines
-        .replaceAll("<BOT>", character.name)
-        .replaceAll("{{char}}", character.name)
-        .replaceAll("<USER>", userPersona.name)
-        .replaceAll("{{user}}", userPersona.name); 
+          .replaceAll("<BOT>", character.name)
+          .replaceAll("{{char}}", character.name)
+          .replaceAll("<USER>", userPersona.name)
+          .replaceAll("{{user}}", userPersona.name);
       //add to promptBuffer
       promptBuffer.write("$formattedGuidelines\n");
     }
@@ -422,34 +467,40 @@ EXAMPLE JSON OUTPUT:
     //start character tag
     promptBuffer.write('<characters names="${character.name}" player="you">\n');
     //character profile
-    if(character.description != null && character.description!.isNotEmpty){
+    if (character.description != null && character.description!.isNotEmpty) {
       String formattedCharacterDescription = character.description!
-        .replaceAll("<BOT>", character.name)
-        .replaceAll("{{char}}", character.name)
-        .replaceAll("<USER>", userPersona.name)
-        .replaceAll("{{user}}", userPersona.name);
+          .replaceAll("<BOT>", character.name)
+          .replaceAll("{{char}}", character.name)
+          .replaceAll("<USER>", userPersona.name)
+          .replaceAll("{{user}}", userPersona.name);
       promptBuffer.write("$formattedCharacterDescription\n");
     }
-    if(character.exampleDialogue != null && character.exampleDialogue!.isNotEmpty){
-      promptBuffer.write("Example of dialogue from ${character.name} (use it only to understand their mannerisms and speech style):\n");
+    if (character.exampleDialogue != null &&
+        character.exampleDialogue!.isNotEmpty) {
+      promptBuffer.write(
+        "Example of dialogue from ${character.name} (use it only to understand their mannerisms and speech style):\n",
+      );
       String formattedCharacterDialogue = character.exampleDialogue!
-        .replaceAll("<BOT>", character.name)
-        .replaceAll("{{char}}", character.name)
-        .replaceAll("<USER>", userPersona.name)
-        .replaceAll("{{user}}", userPersona.name);
+          .replaceAll("<BOT>", character.name)
+          .replaceAll("{{char}}", character.name)
+          .replaceAll("<USER>", userPersona.name)
+          .replaceAll("{{user}}", userPersona.name);
       promptBuffer.write("$formattedCharacterDialogue\n");
     }
     //close character tag
     promptBuffer.write('</characters>\n');
     //open persona tag
-    promptBuffer.write('<protagonist name="${userPersona.name}" player="user">\n');
+    promptBuffer.write(
+      '<protagonist name="${userPersona.name}" player="user">\n',
+    );
     //persona profile
-    if(userPersona.description != null && userPersona.description!.isNotEmpty){
+    if (userPersona.description != null &&
+        userPersona.description!.isNotEmpty) {
       String formattedPersonaDescription = userPersona.description!
-        .replaceAll("<BOT>", character.name)
-        .replaceAll("{{char}}", character.name)
-        .replaceAll("<USER>", userPersona.name)
-        .replaceAll("{{user}}", userPersona.name);
+          .replaceAll("<BOT>", character.name)
+          .replaceAll("{{char}}", character.name)
+          .replaceAll("<USER>", userPersona.name)
+          .replaceAll("{{user}}", userPersona.name);
       promptBuffer.write("$formattedPersonaDescription\n");
     }
     //close persona tag
@@ -461,10 +512,10 @@ EXAMPLE JSON OUTPUT:
     entryList.add(
       //add system prompt to log
       OpenAIChatCompletionChoiceMessageModel(
-        role: OpenAIChatMessageRole.system, 
+        role: OpenAIChatMessageRole.system,
         content: [
-          OpenAIChatCompletionChoiceMessageContentItemModel.text(systemPrompt)
-        ]
+          OpenAIChatCompletionChoiceMessageContentItemModel.text(systemPrompt),
+        ],
       ),
     );
     //add chatlog
@@ -472,13 +523,13 @@ EXAMPLE JSON OUTPUT:
       entryList.add(
         OpenAIChatCompletionChoiceMessageModel(
           role: message.isPersona == false
-            ? OpenAIChatMessageRole.assistant
-            : OpenAIChatMessageRole.user,
+              ? OpenAIChatMessageRole.assistant
+              : OpenAIChatMessageRole.user,
           content: [
             OpenAIChatCompletionChoiceMessageContentItemModel.text(
-              message.content
-            )
-          ]
+              message.content,
+            ),
+          ],
         ),
       );
     }
@@ -488,41 +539,54 @@ EXAMPLE JSON OUTPUT:
 
   @override
   Widget build(BuildContext context) {
-    screenSize??= MediaQuery.of(context).size;
+    screenSize ??= MediaQuery.of(context).size;
     return FutureBuilder<VnChatState>(
-      future: _vnChatStateFuture, 
-      builder: (context, snapshot){
-        if(snapshot.connectionState == ConnectionState.waiting) {
+      future: _vnChatStateFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return Center(
             child: LoadingAnimationWidget.twistingDots(
               leftDotColor: const Color.fromARGB(255, 33, 150, 243),
-              rightDotColor: const Color.fromARGB(255, 222, 146, 25), 
+              rightDotColor: const Color.fromARGB(255, 222, 146, 25),
               size: 15,
             ),
           );
         }
-        if(snapshot.hasError) {
-          return ErrorPage(errorException: "An error ocurred on getting database content: ${snapshot.error}");
+        if (snapshot.hasError) {
+          return ErrorPage(
+            errorException:
+                "An error ocurred on getting database content: ${snapshot.error}",
+          );
         }
 
-        try{
+        try {
           //carrega appsettings, characters e mensagens somente uma vez
-          if(vnChatState == null){
+          if (vnChatState == null) {
             vnChatState = snapshot.data!;
             chatlog = vnChatState!.log!;
             appSettings = vnChatState!.appSettings;
-            userPersona = chatlog.characters.firstWhere((user) => user.isPersona == true);
-            character = chatlog.characters.firstWhere((char) => char.isPersona == false);
+            userPersona = chatlog.characters.firstWhere(
+              (user) => user.isPersona == true,
+            );
+            character = chatlog.characters.firstWhere(
+              (char) => char.isPersona == false,
+            );
             expressions = vnChatState!.expressions ?? [];
-            _availableSheets = expressions
-                .map((expression) => expression.sheet)
-                .where((sheet) => sheet >= 1 && sheet <= kMaxExpressionSheets)
-                .toSet()
-                .toList()
-              ..sort();
-            // Prefer sheet 1; if it was not uploaded, use the lowest available.
-            final int defaultSheet = _availableSheets.contains(1)
-                ? 1
+            _availableSheets =
+                expressions
+                    .map((expression) => expression.sheet)
+                    .where((sheet) => sheet >= 1)
+                    .toSet()
+                    .toList()
+                  ..sort();
+            final int? savedSheet = chatlog.chat.selectedExpressionSheet;
+            int preferredSheet =
+                savedSheet ?? vnChatState!.startingExpressionSheet;
+            if (!_availableSheets.contains(preferredSheet)) {
+              preferredSheet = vnChatState!.startingExpressionSheet;
+            }
+            final int defaultSheet = _availableSheets.contains(preferredSheet)
+                ? preferredSheet
                 : (_availableSheets.isNotEmpty ? _availableSheets.first : 1);
             if (enableExpressions.value.sheet != defaultSheet) {
               enableExpressions.value = enableExpressions.value.copyWith(
@@ -538,46 +602,48 @@ EXAMPLE JSON OUTPUT:
               fontSize: appSettings.chatFontSize,
             );
             print("passou aqui");
-          //popula a openaichatlog e o _vnChatLog com as mensagens do BD
+            //popula a openaichatlog e o _vnChatLog com as mensagens do BD
           }
-          if(_openAIChatLog.isEmpty){
+          if (_openAIChatLog.isEmpty) {
             _openAIChatLog = createOpenAIChatLog(
-              vnSystemPrompt, 
-              chatlog.vnMessages
+              vnSystemPrompt,
+              chatlog.vnMessages,
             );
             print("passou aqui2");
           }
-          if(_vnChatLog.isEmpty){
-            _vnChatLog = createVNChatLog(
-              chatlog.vnMessages
-            );
+          if (_vnChatLog.isEmpty) {
+            _vnChatLog = createVNChatLog(chatlog.vnMessages);
             print("passou aqui3");
           }
           //pega a última mensagem e cria vnsentences
-          if(vnSentencesDisplay.vnSentences.isEmpty){
-            vnSentencesDisplay = createVNSentencesFromMessage(chatlog.vnMessages.last.content);
+          if (vnSentencesDisplay.vnSentences.isEmpty) {
+            vnSentencesDisplay = createVNSentencesFromMessage(
+              chatlog.vnMessages.last.content,
+            );
             //VnChatPage sempre irá iniciar das últimas setenças, ou seja, da última mensagem do personagem
             vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
             vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
           }
           //vnChatPage não precisa do chatlog porque ele já possui acesso ao openaichatlog e o _vnChatLog
-          return buildVnChatPage();   
-        } catch (e){
+          return buildVnChatPage();
+        } catch (e) {
           return ErrorPage(errorException: e);
         }
-      }
+      },
     );
   }
-
 
   /// Opens an overlay listing all personas and lets the user pick one to serve
   /// as their persona in this chat. The Participants table is updated.
   Future<void> _changePersona() async {
-    try{
-      final List<Character> personas = await locator<CharacterRepository>().listAllPersonas();
-      if(!mounted) return;
-      if(personas.isEmpty){
-        SnackbarService.showSnackbar("No personas available. Create one in Settings > Personas first.");
+    try {
+      final List<Character> personas = await locator<CharacterRepository>()
+          .listAllPersonas();
+      if (!mounted) return;
+      if (personas.isEmpty) {
+        SnackbarService.showSnackbar(
+          "No personas available. Create one in Settings > Personas first.",
+        );
         return;
       }
 
@@ -596,8 +662,8 @@ EXAMPLE JSON OUTPUT:
                   final bool isCurrent = persona.id == userPersona.id;
                   return ListTile(
                     leading: isCurrent
-                      ? const Icon(Icons.check_circle)
-                      : const Icon(Icons.person_outline),
+                        ? const Icon(Icons.check_circle)
+                        : const Icon(Icons.person_outline),
                     title: Text(persona.name),
                     subtitle: Text(persona.description ?? ''),
                     onTap: () => Navigator.pop(context, persona),
@@ -609,16 +675,20 @@ EXAMPLE JSON OUTPUT:
         },
       );
 
-      if(selected != null && selected.id != null && selected.id != userPersona.id){
-        await locator<ChatRepository>().changeChatPersona(widget.chatId, selected.id!);
-        if(!mounted) return;
+      if (selected != null &&
+          selected.id != null &&
+          selected.id != userPersona.id) {
+        await locator<ChatRepository>().changeChatPersona(
+          widget.chatId,
+          selected.id!,
+        );
+        if (!mounted) return;
         setState(() {
           userPersona = selected;
         });
         SnackbarService.showSnackbar("Persona changed to ${selected.name}");
       }
-    }
-    catch(e){
+    } catch (e) {
       SnackbarService.showSnackbar("Failed to change the persona: $e");
     }
   }
@@ -626,25 +696,27 @@ EXAMPLE JSON OUTPUT:
   /// Opens the chat text style editor. When the user saves, the new colors and
   /// font size are persisted and immediately applied to the chat.
   Future<void> _openChatStyleEditor() async {
-    final CustomTextStyle currentStyle = _chatStyle ?? const CustomTextStyle(
-      baseTextColor: kDefaultChatBaseTextColor,
-      quotedTextColor: kDefaultChatQuoteTextColor,
-      asteriskTextColor: kDefaultChatAsteriskTextColor,
-      fontSize: kDefaultChatFontSize,
-    );
+    final CustomTextStyle currentStyle =
+        _chatStyle ??
+        const CustomTextStyle(
+          baseTextColor: kDefaultChatBaseTextColor,
+          quotedTextColor: kDefaultChatQuoteTextColor,
+          asteriskTextColor: kDefaultChatAsteriskTextColor,
+          fontSize: kDefaultChatFontSize,
+        );
 
     final CustomTextStyle? result = await showChatStyleEditor(
       context,
       initialStyle: currentStyle,
     );
-    if(result != null){
+    if (result != null) {
       await locator<AppsettingsRepository>().saveChatTextStyle(
         result.baseTextColor,
         result.quotedTextColor,
         result.asteriskTextColor,
         result.fontSize,
       );
-      if(!mounted) return;
+      if (!mounted) return;
       setState(() {
         _chatStyle = result;
       });
@@ -694,7 +766,23 @@ EXAMPLE JSON OUTPUT:
     if (selected == null || selected == enableExpressions.value.sheet) {
       return;
     }
+    final int previousSheet = enableExpressions.value.sheet;
     enableExpressions.value = enableExpressions.value.copyWith(sheet: selected);
+
+    try {
+      await locator<ChatRepository>().saveVnChatExpressionSheet(
+        widget.chatId,
+        selected,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      enableExpressions.value = enableExpressions.value.copyWith(
+        sheet: previousSheet,
+      );
+      SnackbarService.showSnackbar(
+        'Could not save the selected expression sheet: $e',
+      );
+    }
   }
 
   /// Lets the user choose which static CG image is visible above the sprite.
@@ -724,10 +812,8 @@ EXAMPLE JSON OUTPUT:
                         : Icons.hide_image_outlined,
                   ),
                   title: const Text('None'),
-                  onTap: () => Navigator.pop(
-                    context,
-                    const _CgSceneSelection(null),
-                  ),
+                  onTap: () =>
+                      Navigator.pop(context, const _CgSceneSelection(null)),
                 ),
                 ...cgScenes.map((CgSceneModel cgScene) {
                   final bool isCurrent = _activeCgScene?.id == cgScene.id;
@@ -736,10 +822,8 @@ EXAMPLE JSON OUTPUT:
                       isCurrent ? Icons.check_circle : Icons.image_outlined,
                     ),
                     title: Text(cgScene.name),
-                    onTap: () => Navigator.pop(
-                      context,
-                      _CgSceneSelection(cgScene),
-                    ),
+                    onTap: () =>
+                        Navigator.pop(context, _CgSceneSelection(cgScene)),
                   );
                 }),
               ],
@@ -758,7 +842,7 @@ EXAMPLE JSON OUTPUT:
   }
 
   /// Drawer menu with the chat options.
-  Widget _buildDrawer(){
+  Widget _buildDrawer() {
     return Drawer(
       backgroundColor: const Color.fromARGB(180, 0, 0, 0),
       child: SafeArea(
@@ -767,7 +851,10 @@ EXAMPLE JSON OUTPUT:
           children: [
             ListTile(
               leading: const Icon(Icons.article_outlined, color: Colors.white),
-              title: const Text('Open Log', style: TextStyle(color: Colors.white)),
+              title: const Text(
+                'Open Log',
+                style: TextStyle(color: Colors.white),
+              ),
               onTap: () {
                 Navigator.pop(context); //fecha o drawer
                 openLog();
@@ -775,7 +862,10 @@ EXAMPLE JSON OUTPUT:
             ),
             ListTile(
               leading: const Icon(Icons.person_outline, color: Colors.white),
-              title: const Text('Change Persona', style: TextStyle(color: Colors.white)),
+              title: const Text(
+                'Change Persona',
+                style: TextStyle(color: Colors.white),
+              ),
               onTap: () {
                 Navigator.pop(context); //fecha o drawer
                 _changePersona();
@@ -783,7 +873,10 @@ EXAMPLE JSON OUTPUT:
             ),
             ListTile(
               leading: const Icon(Icons.palette_outlined, color: Colors.white),
-              title: const Text('Chat Text Style', style: TextStyle(color: Colors.white)),
+              title: const Text(
+                'Chat Text Style',
+                style: TextStyle(color: Colors.white),
+              ),
               onTap: () {
                 Navigator.pop(context); //fecha o drawer
                 _openChatStyleEditor();
@@ -795,8 +888,14 @@ EXAMPLE JSON OUTPUT:
               builder: (context, value, _) {
                 final bool hasSheets = _availableSheets.isNotEmpty;
                 return ListTile(
-                  leading: const Icon(Icons.layers_outlined, color: Colors.white),
-                  title: const Text('Expression Sheet', style: TextStyle(color: Colors.white)),
+                  leading: const Icon(
+                    Icons.layers_outlined,
+                    color: Colors.white,
+                  ),
+                  title: const Text(
+                    'Expression Sheet',
+                    style: TextStyle(color: Colors.white),
+                  ),
                   subtitle: Text(
                     hasSheets
                         ? expressionSheetLabel(value.sheet)
@@ -815,7 +914,10 @@ EXAMPLE JSON OUTPUT:
             ),
             ListTile(
               leading: const Icon(Icons.image_outlined, color: Colors.white),
-              title: const Text('CG Scene', style: TextStyle(color: Colors.white)),
+              title: const Text(
+                'CG Scene',
+                style: TextStyle(color: Colors.white),
+              ),
               subtitle: Text(
                 cgScenes.isEmpty
                     ? 'No CG scenes uploaded'
@@ -833,13 +935,23 @@ EXAMPLE JSON OUTPUT:
             const Divider(),
             CheckboxListTile(
               value: enableThinking,
-              title: const Text('Thinking Mode', style: TextStyle(color: Colors.white)),
-              secondary: const Icon(Icons.psychology_outlined, color: Colors.white,),
+              title: const Text(
+                'Thinking Mode',
+                style: TextStyle(color: Colors.white),
+              ),
+              secondary: const Icon(
+                Icons.psychology_outlined,
+                color: Colors.white,
+              ),
               onChanged: (checked) {
                 setState(() {
                   enableThinking = checked ?? true;
                 });
-                SnackbarService.showSnackbar(enableThinking ? "Thinking mode enabled" : "Thinking mode disabled");
+                SnackbarService.showSnackbar(
+                  enableThinking
+                      ? "Thinking mode enabled"
+                      : "Thinking mode disabled",
+                );
               },
             ),
           ],
@@ -848,7 +960,13 @@ EXAMPLE JSON OUTPUT:
     );
   }
 
-  Widget buildVnChatPage(){
+  Widget buildVnChatPage() {
+    final MediaQueryData mediaQuery = MediaQuery.of(context);
+    final double chatBottomInset =
+        mediaQuery.viewInsets.bottom > mediaQuery.padding.bottom
+        ? mediaQuery.viewInsets.bottom
+        : mediaQuery.padding.bottom;
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -867,48 +985,62 @@ EXAMPLE JSON OUTPUT:
         drawer: _buildDrawer(),
         appBar: AppBar(
           leading: IconButton(
-            onPressed: () => locator<GoRouter>().pop(), 
-            icon: const VnIconBackdrop(icon: Icons.arrow_back)
+            onPressed: () => locator<GoRouter>().pop(),
+            icon: const VnIconBackdrop(icon: Icons.arrow_back),
           ),
           backgroundColor: Colors.transparent,
           actions: [
             FutureIconButton(
               onPressed: () async {
                 print(_openAIChatLog.length);
-                if(_openAIChatLog.length > 2){
+                if (_openAIChatLog.length > 2) {
                   //desfaça a última mensagem dependendo de quem for
                   //se a última for do usuario, remove somente a do usuario.
-                  if(_vnChatLog.last.isPersona){
+                  if (_vnChatLog.last.isPersona) {
                     _openAIChatLog.removeLast();
-                    while(_vnChatLog.last.isPersona){
+                    while (_vnChatLog.last.isPersona) {
                       _vnChatLog.removeLast();
                     }
                   }
                   //se a última for da IA
-                  else{
+                  else {
                     //deleta do banco e do openaichatlog
-                    await locator<MessageRepository>().deleteLastVnMessage(widget.chatId);
+                    await locator<MessageRepository>().deleteLastVnMessage(
+                      widget.chatId,
+                    );
                     _openAIChatLog.removeLast();
-                    while(!_vnChatLog.last.isPersona){
+                    while (!_vnChatLog.last.isPersona) {
                       _vnChatLog.removeLast();
                     }
-                    if(_vnChatLog.last.isPersona){
-                      await locator<MessageRepository>().deleteLastVnMessage(widget.chatId);
+                    if (_vnChatLog.last.isPersona) {
+                      await locator<MessageRepository>().deleteLastVnMessage(
+                        widget.chatId,
+                      );
                       _openAIChatLog.removeLast();
-                      while(_vnChatLog.last.isPersona){
+                      while (_vnChatLog.last.isPersona) {
                         _vnChatLog.removeLast();
                       }
                     }
                   }
                   //refaça a vnSentence com a última mensagem da IA no banco
-                  vnSentencesDisplay = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
-                  vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
-                  vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
+                  vnSentencesDisplay = createVNSentencesFromMessage(
+                    _openAIChatLog.last.content!.first.text!,
+                  );
+                  vnSpriteController.setVnExpressions(
+                    vnSentencesDisplay.vnSentences,
+                  );
+                  vnChatBoxController.setVnSentences(
+                    vnSentencesDisplay.vnSentences,
+                  );
                   botResponseReady.value = null;
                   SnackbarService.showSnackbar("Rewinded");
                 }
               },
-              icon: const VnIconBackdrop(icon: Icons.fast_rewind, size: 30, iconSize: 18),
+              icon: const VnIconBackdrop(
+                icon: Icons.fast_rewind,
+                size: 30,
+                iconSize: 18,
+              ),
             ),
 
             //Botão que abre o menu (drawer) com as opções do chat.
@@ -917,51 +1049,52 @@ EXAMPLE JSON OUTPUT:
               icon: const VnIconBackdrop(icon: Icons.menu),
             ),
 
-            const SizedBox(width: 10,),
+            const SizedBox(width: 10),
           ],
         ),
         extendBodyBehindAppBar: true,
+        resizeToAvoidBottomInset: false,
         body: Stack(
           //camada 1, fundo, estático e não muda
           children: [
-            if(backgroundImgPath != null)...[
+            if (backgroundImgPath != null) ...[
               Positioned.fill(
-                child: Image.file(
-                  File(backgroundImgPath!),
-                  fit: BoxFit.cover,
-                )
+                child: Image.file(File(backgroundImgPath!), fit: BoxFit.cover),
               ),
             ],
             //camada 2, personagem, muda a cada sentence
             ValueListenableBuilder(
-              valueListenable: enableExpressions, 
-              builder: (context, value, _){
-                if(value.enable){
-                  if(value.sheet != vnSentencesDisplay.sheet){
+              valueListenable: enableExpressions,
+              builder: (context, value, _) {
+                if (value.enable) {
+                  if (value.sheet != vnSentencesDisplay.sheet) {
                     int index = vnSpriteController.currentIndex;
                     //recria o vndisplay com as expressões da sheet selecionada
-                    vnSentencesDisplay = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
-                    vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
+                    vnSentencesDisplay = createVNSentencesFromMessage(
+                      _openAIChatLog.last.content!.first.text!,
+                    );
+                    vnSpriteController.setVnExpressions(
+                      vnSentencesDisplay.vnSentences,
+                    );
                     //atualiza sozinho
                     vnSpriteController.changeImageIndex(index);
                   }
                   //refaz a vn expressions atual com a sheet selecionada
                   //return SafeArea(
-                    return Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Padding(
-                        //toda expressão de um personagem vai ter o mesmo valor de defaultPadding
-                        //padding: EdgeInsets.only(bottom: screenSize!.height * 0.1),
-                        padding: const EdgeInsets.only(top:0),
-                        child: VnCharacterSprite(controller: vnSpriteController),
-                      )
-                    );
+                  return Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      //toda expressão de um personagem vai ter o mesmo valor de defaultPadding
+                      //padding: EdgeInsets.only(bottom: screenSize!.height * 0.1),
+                      padding: const EdgeInsets.only(top: 0),
+                      child: VnCharacterSprite(controller: vnSpriteController),
+                    ),
+                  );
                   //);
-                }
-                else{
+                } else {
                   return const SizedBox.shrink();
                 }
-              }
+              },
             ),
             //camada 2.5, CG estática, fica acima do sprite e abaixo da caixa
             //de texto. IgnorePointer mantém todos os gestos do chat ativos.
@@ -977,75 +1110,105 @@ EXAMPLE JSON OUTPUT:
                   ),
                 ),
               ),
-            //camada 3, caixa de texto, atualiza a cada sentence
+            //camada 3, caixa de texto / resposta inline, atualiza a cada sentence
             SafeArea(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: AnimatedSlide(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                  offset: _isDialogBoxVisible ? Offset.zero : const Offset(0, 1),
-                  child: VnChatBox(
-                    controller: vnChatBoxController,
-                    customStyle: _chatStyle,
-                    onFinishStreaming: () {
-                      //se for a vez do personagem
-                      if(vnChatBoxController.charName == character.name){
-                        if(vnChatBoxController.currentIndex == vnSentencesDisplay.vnSentences.length-1){
-                          return FutureIconButton(
-                            onPressed: _sendUserReply,
-                            icon: const Icon(Icons.messenger, color: Colors.white, size: 16),
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: chatBottomInset),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([
+                      vnChatBoxController,
+                      vnChatBoxController.typewriterNotifier,
+                    ]),
+                    builder: (context, _) {
+                      return ValueListenableBuilder<bool?>(
+                        valueListenable: botResponseReady,
+                        builder: (context, value, _) {
+                          return AnimatedSlide(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                            offset: _isDialogBoxVisible
+                                ? Offset.zero
+                                : const Offset(0, 1),
+                            child: VnChatBox(
+                              controller: vnChatBoxController,
+                              customStyle: _chatStyle,
+                              replyInput: _isUserReplyTurn()
+                                  ? VnInlineReplyInput(
+                                      controller: _chatInputController,
+                                      onSend: _sendUserReply,
+                                    )
+                                  : null,
+                              onFinishStreaming: () {
+                                if (vnChatBoxController.charName ==
+                                    character.name) {
+                                  if (vnChatBoxController.currentIndex <
+                                      vnSentencesDisplay.vnSentences.length -
+                                          1) {
+                                    return const BouncingArrowIcon();
+                                  }
+                                  return const SizedBox.shrink();
+                                } else if (vnChatBoxController.charName ==
+                                    userPersona.name) {
+                                  return ValueListenableBuilder<bool?>(
+                                    valueListenable: botResponseReady,
+                                    builder: (context, value, _) {
+                                      if (value ?? false) {
+                                        return const BouncingArrowIcon();
+                                      } else if (value != null &&
+                                          value == false) {
+                                        return LoadingAnimationWidget.threeRotatingDots(
+                                          color: const Color.fromARGB(
+                                            255,
+                                            255,
+                                            255,
+                                            255,
+                                          ),
+                                          size: 25,
+                                        );
+                                      } else {
+                                        return const SizedBox.shrink();
+                                      }
+                                    },
+                                  );
+                                } else {
+                                  return const SizedBox.shrink();
+                                }
+                              },
+                            ),
                           );
-                        }
-                        else{
-                          return const BouncingArrowIcon();
-                        }
-                      }
-                      else if(vnChatBoxController.charName == userPersona.name){
-                        return ValueListenableBuilder<bool?>(
-                          valueListenable: botResponseReady,
-                          builder: (context, value, _){
-                            if(value ?? false){
-                              return const BouncingArrowIcon();
-                            }
-                            else if(value != null && value == false){
-                              return LoadingAnimationWidget.threeRotatingDots(color: const Color.fromARGB(255, 255, 255, 255), size: 25);
-                            }
-                            else{
-                              return const SizedBox.shrink();
-                            }
-                          },
-                        );
-                      }
-                      else{
-                        return const SizedBox.shrink();
-                      }
-                    } 
-                  )
+                        },
+                      );
+                    },
+                  ),
                 ),
-              )
-            )
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  /// Opens the reply bottom sheet and, when the user sends a message, sends it
+  /// Sends the inline reply and, once the user sends a message, sends it
   /// to the AI, stores both messages in the database and prepares the new
-  /// response for display. Used by the "Reply" button and by the single-tap
-  /// shortcut on the chat screen when it is the user's turn to reply.
-  Future<void> _sendUserReply() async {
-    if(_isReplySheetOpen) return;
-    _isReplySheetOpen = true;
-    try{
+  /// response for display.
+  /// Used by the inline reply composer when it is the user's turn to reply.
+  Future<void> _sendUserReply(String rawResponse) async {
+    final String userResponse = rawResponse.trim();
+    if (userResponse.isEmpty) return;
+    if (_isSendingReply) return;
+    _isSendingReply = true;
+    _chatInputController.clear();
+    try {
       oldVnSentencesDisplay = vnSentencesDisplay;
-      final userResponse = await _abrirBottomSheet(context);
-      if(userResponse != null){
+      if (userResponse.isNotEmpty) {
         //cria a VnSentence do usuario e já exibe na tela
         final vnUserResponse = VnSentence(
           name: userPersona.name,
-          isPersona: userPersona.isPersona, 
+          isPersona: userPersona.isPersona,
           sentence: userResponse,
         );
         //salva no formatted log
@@ -1056,33 +1219,39 @@ EXAMPLE JSON OUTPUT:
         vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
         vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
         botResponseReady.value = false;
-        _isReplySheetOpen = false;
 
         //cria o openaimessagemodel do usuario para enviar para a IA
         final openAIUserResponse = OpenAIChatCompletionChoiceMessageModel(
           role: OpenAIChatMessageRole.user,
           content: [
-            OpenAIChatCompletionChoiceMessageContentItemModel.text(userResponse)
-          ]
+            OpenAIChatCompletionChoiceMessageContentItemModel.text(
+              userResponse,
+            ),
+          ],
         );
         //salva no openaichatlog
         _openAIChatLog.add(openAIUserResponse);
         //espera a resposta da ia
         var openAIBotResponse = await sendAndWaitReply(appSettings, character);
-        print("AI response = ${openAIBotResponse.choices[0].message.content?.first.text}");
-        if(openAIBotResponse.choices[0].message.content?.first.text != null){
+        print(
+          "AI response = ${openAIBotResponse.choices[0].message.content?.first.text}",
+        );
+        if (openAIBotResponse.choices[0].message.content?.first.text != null) {
           //formatar a mensagem da IA para sentences e salvar no formatted chat log
-          _vnBotReply = createVNSentencesFromOpenAIMessage(character, openAIBotResponse); //possivel pau
+          _vnBotReply = createVNSentencesFromOpenAIMessage(
+            character,
+            openAIBotResponse,
+          ); //possivel pau
           _vnChatLog.addAll(_vnBotReply!.vnSentences);
           //salvar a mensagem da IA no openaichatlog
           _openAIChatLog.add(openAIBotResponse.choices[0].message);
           //salvar a mensagem do usuario e da IA no banco de dados
           final userVnMessage = VnMessage(
-            chatId: widget.chatId, 
-            senderId: userPersona.id!, 
-            isPersona: true, 
-            content: userResponse, 
-            timestamp: DateTime.now()
+            chatId: widget.chatId,
+            senderId: userPersona.id!,
+            isPersona: true,
+            content: userResponse,
+            timestamp: DateTime.now(),
           );
 
           final charVnMessage = VnMessage(
@@ -1090,7 +1259,7 @@ EXAMPLE JSON OUTPUT:
             senderId: character.id!,
             isPersona: false,
             content: openAIBotResponse.choices[0].message.content!.first.text!,
-            timestamp: DateTime.now()
+            timestamp: DateTime.now(),
           );
           await locator<MessageRepository>().sendVnMessage(userVnMessage);
           await locator<MessageRepository>().sendVnMessage(charVnMessage);
@@ -1103,44 +1272,51 @@ EXAMPLE JSON OUTPUT:
       _vnChatLog.removeLast();
       _openAIChatLog.removeLast();
       //refaça a vnSentence com a última mensagem da IA no banco
-      vnSentencesDisplay = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
+      vnSentencesDisplay = createVNSentencesFromMessage(
+        _openAIChatLog.last.content!.first.text!,
+      );
       vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
       vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
       botResponseReady.value = null;
       SnackbarService.showSnackbar("Invalid JSON, try again.");
-    }
-    catch (e){
+    } catch (e) {
       //desfaça as alterações em ambos os logs
       _vnChatLog.removeLast();
       _openAIChatLog.removeLast();
       //refaça a vnSentence com a última mensagem da IA no banco
-      vnSentencesDisplay = createVNSentencesFromMessage(_openAIChatLog.last.content!.first.text!);
+      vnSentencesDisplay = createVNSentencesFromMessage(
+        _openAIChatLog.last.content!.first.text!,
+      );
       vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
       vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
       botResponseReady.value = null;
-      SnackbarService.showSnackbar("Woops! The AI messed up the format. Reply again.", duration: 3, showCloseIcon: true);
-    }
-    finally {
-      _isReplySheetOpen = false;
+      SnackbarService.showSnackbar(
+        "Woops! The AI messed up the format. Reply again.",
+        duration: 3,
+        showCloseIcon: true,
+      );
+    } finally {
+      _isSendingReply = false;
     }
   }
 
   void _handleTap() {
     //Todos os comandos de gesto são ignorados enquanto o log ou o bottom
-    //sheet de resposta estiverem abertos.
-    if(_isLogOpen || _isReplySheetOpen) return;
+    //de resposta estiverem abertos.
+    if (_isLogOpen || _isSendingReply) return;
 
     //se há texto em streaming, mostre o texto inteiro imediatamente.
-    if(vnChatBoxController.isStreaming){
+    if (vnChatBoxController.isStreaming) {
       vnChatBoxController.stopTypewriterAndShowFull();
       return;
     }
 
     //verifica qual mensagem está na tela primeiro, do personagem ou do usuário?
-    bool isPersonaSentencesOnDisplay = vnSentencesDisplay.isSentencesFromPersona();
-    if(isPersonaSentencesOnDisplay){
+    bool isPersonaSentencesOnDisplay = vnSentencesDisplay
+        .isSentencesFromPersona();
+    if (isPersonaSentencesOnDisplay) {
       //se a IA já respondeu, um toque revela a nova mensagem.
-      if(botResponseReady.value == true){
+      if (botResponseReady.value == true) {
         vnSentencesDisplay.vnSentences.clear();
         vnSentencesDisplay.vnSentences.addAll(_vnBotReply!.vnSentences);
         vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
@@ -1152,28 +1328,49 @@ EXAMPLE JSON OUTPUT:
       return;
     }
     //uma mensagem do personagem está na tela.
-    else{
-      if(botResponseReady.value == null){
+    else {
+      if (botResponseReady.value == null) {
         //se chegou ao fim da mensagem do personagem, é a vez do usuário:
-        //um toque abre o bottom sheet de resposta.
-        if(vnChatBoxController.currentIndex >= vnSentencesDisplay.vnSentences.length - 1){
-          _sendUserReply();
+        //o campo de resposta inline j? est? vis?vel; um toque n?o faz nada.
+        if (vnChatBoxController.currentIndex >=
+            vnSentencesDisplay.vnSentences.length - 1) {
+          return;
         }
         //senão, avança para a próxima sentença.
-        else{
+        else {
           _nextSentence();
         }
       }
     }
   }
 
-  void _nextSentence(){
+  bool _isUserReplyTurn() {
+    if (vnSentencesDisplay.vnSentences.isEmpty) return false;
+    if (vnChatBoxController.isStreaming) return false;
+    if (vnChatBoxController.charName != character.name) return false;
+    if (botResponseReady.value != null) return false;
+    if (vnChatBoxController.currentIndex < 0 ||
+        vnChatBoxController.currentIndex >=
+            vnChatBoxController.vnSentences.length) {
+      return false;
+    }
+    if (vnChatBoxController.currentIndex <
+        vnSentencesDisplay.vnSentences.length - 1) {
+      return false;
+    }
+    final currentSentence =
+        vnChatBoxController.vnSentences[vnChatBoxController.currentIndex];
+    return vnChatBoxController.typewriterNotifier.value ==
+        currentSentence.sentence;
+  }
+
+  void _nextSentence() {
     vnSpriteController.next();
     vnChatBoxController.next();
   }
 
-  Future openLog() async{
-    if(_isLogOpen) return;
+  Future openLog() async {
+    if (_isLogOpen) return;
     _isLogOpen = true;
     await Navigator.push(
       context,
@@ -1183,83 +1380,15 @@ EXAMPLE JSON OUTPUT:
         transitionDuration: const Duration(milliseconds: 300),
         reverseTransitionDuration: const Duration(milliseconds: 300),
         //constroi a widget
-        pageBuilder: (context, animation, secondaryAnimation){
-          return ChatLog(vnChatLog: _vnChatLog,);
+        pageBuilder: (context, animation, secondaryAnimation) {
+          return ChatLog(vnChatLog: _vnChatLog);
         },
-        transitionsBuilder: (context, animation, secondaryAnimation, child){
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
-        }
-      )
+        },
+      ),
     );
     _isLogOpen = false;
-  }
-
-  Future<String?> _abrirBottomSheet(BuildContext context) async{
-    final String? response = await showModalBottomSheet<String>(
-      context: context,
-      // 1. Permite que o bottom sheet suba além da metade da tela se o teclado abrir
-      isScrollControlled: true, 
-      builder: (BuildContext context) {
-        return SafeArea(
-          child: Padding(
-            // 2. Cria o espaçamento dinâmico para o teclado não cobrir o campo de texto
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).viewInsets.bottom,
-              left: 16,
-              right: 16,
-              top: 16,
-            ),
-            child: Column(
-              // 3. Faz o bottom sheet ocupar apenas o tamanho do seu conteúdo interno
-              mainAxisSize: MainAxisSize.min, 
-              children: [
-                const Text(
-                  'Reply',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  spacing: 4,
-                  children: [
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8.0)
-                        ),
-                        child: TextField(
-                          controller: _chatInputController,
-                          minLines: 1, // Tamanho inicial (mínimo)
-                          maxLines: 7, // Limite máximo de expansão automática
-                          keyboardType: TextInputType.multiline, // Permite o botão "Enter" no teclado
-                          textCapitalization: TextCapitalization.sentences,
-                          autofocus: true,
-                          decoration: const InputDecoration(
-                            hintText: 'Type here...',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      )
-                    ),
-                    IconButton(
-                      onPressed: (){
-                        if(_chatInputController.text.isEmpty){
-                          return SnackbarService.showSnackbar("Please type a reply.");
-                        }
-                        final response = _chatInputController.text;
-                        locator<GoRouter>().pop(response);
-                      },
-                      icon: const Icon(Icons.send)
-                    ),
-                  ]
-                ),
-                const SizedBox(height: 16),
-              ],
-            )
-          )
-        );
-      }
-    );
-    return response;
   }
 
   Map<String, dynamic> _buildChatExtraParams(AppSetting appSettings) {
@@ -1267,8 +1396,9 @@ EXAMPLE JSON OUTPUT:
       'thinking': {'type': enableThinking ? 'enabled' : 'disabled'},
     };
     if (isOpenRouterApiUrl(appSettings.apiUrl)) {
-      final Map<String, dynamic>? routing =
-          openRouterProviderRouting(appSettings.openrouterProvider);
+      final Map<String, dynamic>? routing = openRouterProviderRouting(
+        appSettings.openrouterProvider,
+      );
       if (routing != null) {
         extra['provider'] = routing;
       }
@@ -1276,23 +1406,26 @@ EXAMPLE JSON OUTPUT:
     return extra;
   }
 
-  Future<OpenAIChatCompletionModel> sendAndWaitReply(AppSetting appSettings, Character character) async{
+  Future<OpenAIChatCompletionModel> sendAndWaitReply(
+    AppSetting appSettings,
+    Character character,
+  ) async {
     //manda o openaichatlog
     OpenAI.baseUrl = appSettings.apiUrl ?? "";
     OpenAI.apiKey = appSettings.apiKey ?? "";
     OpenAI.requestsTimeOut = const Duration(seconds: 60);
-    final OpenAIChatCompletionModel response = await OpenAI.instance.chat.create(
-      model: appSettings.modelId ?? "",
-      temperature: appSettings.temperature,
-      maxTokens: appSettings.maxTokens,
-      topP: appSettings.topP,
-      presencePenalty: appSettings.presencePenalty,
-      frequencyPenalty: appSettings.frequencyPenalty,
-      messages: _openAIChatLog,
-      responseFormat: {'type':'json_object'},
-      extraParams: _buildChatExtraParams(appSettings)
-    );
+    final OpenAIChatCompletionModel response = await OpenAI.instance.chat
+        .create(
+          model: appSettings.modelId ?? "",
+          temperature: appSettings.temperature,
+          maxTokens: appSettings.maxTokens,
+          topP: appSettings.topP,
+          presencePenalty: appSettings.presencePenalty,
+          frequencyPenalty: appSettings.frequencyPenalty,
+          messages: _openAIChatLog,
+          responseFormat: {'type': 'json_object'},
+          extraParams: _buildChatExtraParams(appSettings),
+        );
     return response;
   }
-
 }

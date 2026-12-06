@@ -69,6 +69,10 @@ class _CharacterProfilePageState extends State<CharacterProfilePage> {
                 child: Text("Edit Character Profile"),
               ),
               const PopupMenuItem<String>(
+                value: 'edit expressions',
+                child: Text("Edit Character Expressions"),
+              ),
+              const PopupMenuItem<String>(
                 value: 'edit visual novel greeting',
                 child: Text("Edit Visual Novel Scenarios"),
               ),
@@ -83,6 +87,9 @@ class _CharacterProfilePageState extends State<CharacterProfilePage> {
               }
               if(value == 'edit profile') {
                 return locator<GoRouter>().go('/characters/${widget.characterId}/editprofile');
+              }
+              if(value == 'edit expressions') {
+                return locator<GoRouter>().go('/characters/${widget.characterId}/expressions');
               }
               if(value == 'edit visual novel greeting'){
                 return locator<GoRouter>().go("/characters/${widget.characterId}/visualnovelgreetings");

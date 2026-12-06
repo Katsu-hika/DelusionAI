@@ -32,7 +32,6 @@ class AlternateGreetingsRepository {
   /// Delete a visual novel greeting
   Future<void> deleteVisualNovelGreeting(int id) async{
     //precisamos deletar todos os arquivos de expressions primeiro
-    await deleteAllVnExpressions(id);
     //deleta também as CG scenes e seus arquivos
     await deleteAllCgScenes(id);
     //deleta também a background
@@ -54,39 +53,87 @@ class AlternateGreetingsRepository {
     return await db.into(db.visualNovelScenarios).insert(vnGreeting.toCompanion());
   }
 
-  /// Update all expressions from a vn scenario sheet
-  Future<void> updateVnExpressionsSimple(int vnScenarioId, List<ExpressionModel> newExpressions, int sheet) async {
-    // Guarda as expressões antigas para remover os arquivos que não são mais usados.
-    final List<ExpressionModel> oldExpressions = await getExpressions(vnScenarioId, sheet: sheet);
+  ///////////////////// Character expression sheets /////////////////////
 
-    // Uma transação garante que se algo falhar, nada muda, e o RxStream só dispara 1 vez
+  /// Returns all expression images of a character. Optionally filter by sheet.
+  Future<List<ExpressionModel>> getCharacterExpressions(
+    int characterId, {
+    int? sheet,
+  }) async {
+    final query = db.select(db.characterExpressions)
+      ..where((expression) => expression.characterId.equals(characterId));
+    if (sheet != null) {
+      query.where((expression) => expression.sheet.equals(sheet));
+    }
+    query.orderBy([(expression) => OrderingTerm.asc(expression.id)]);
+    return query.get();
+  }
+
+  /// Watches every expression image of a character.
+  Stream<List<ExpressionModel>> watchCharacterExpressions(int characterId) {
+    return (db.select(db.characterExpressions)
+          ..where((expression) => expression.characterId.equals(characterId))
+          ..orderBy([(expression) => OrderingTerm.asc(expression.sheet)]))
+        .watch();
+  }
+
+  /// Returns the sorted sheet numbers available for a character.
+  Future<List<int>> getCharacterExpressionSheets(int characterId) async {
+    final rows = await (db.selectOnly(db.characterExpressions)
+          ..addColumns([db.characterExpressions.sheet])
+          ..where(db.characterExpressions.characterId.equals(characterId)))
+        .get();
+    final Set<int> sheets = <int>{};
+    for (final row in rows) {
+      final int? sheet = row.read(db.characterExpressions.sheet);
+      if (sheet != null) {
+        sheets.add(sheet);
+      }
+    }
+    final List<int> sorted = sheets.toList()..sort();
+    return sorted;
+  }
+
+  /// Returns the next free sheet number for a character.
+  Future<int> getNextCharacterExpressionSheet(int characterId) async {
+    final List<int> sheets = await getCharacterExpressionSheets(characterId);
+    return sheets.isEmpty ? 1 : sheets.last + 1;
+  }
+
+  /// Replaces all images of one character expression sheet.
+  Future<void> updateCharacterExpressionSheet(
+    int characterId,
+    List<ExpressionModel> newExpressions,
+    int sheet,
+  ) async {
+    final List<ExpressionModel> oldExpressions = await getCharacterExpressions(
+      characterId,
+      sheet: sheet,
+    );
+
     await db.transaction(() async {
-      // 1. Deleta TODAS as expressões atuais desta vn nesta sheet
-      await (db.delete(db.expressions)
-            ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.sheet.equals(sheet)))
+      await (db.delete(db.characterExpressions)
+            ..where((expression) =>
+                expression.characterId.equals(characterId) &
+                expression.sheet.equals(sheet)))
           .go();
 
-      // 2. Se a nova lista não estiver vazia, insere todo mundo em lote (batch)
       if (newExpressions.isNotEmpty) {
         await db.batch((batch) {
           batch.insertAll(
-            db.expressions,
-            newExpressions.map((expression) => ExpressionsCompanion.insert(
+            db.characterExpressions,
+            newExpressions.map((expression) => CharacterExpressionsCompanion.insert(
+              characterId: characterId,
               name: expression.name,
               meaning: expression.meaning,
-              vnScenarioId: vnScenarioId,
               expressionImgPath: expression.expressionImgPath,
-              // Mantém a coluna legada em sincronia com a sheet 2 (NSFW).
-              nude: Value(expression.sheet == 2),
-              sheet: Value(expression.sheet),
+              sheet: Value(sheet),
             )).toList(),
           );
         });
       }
     });
 
-    // 3. Remove arquivos antigos que não são mais referenciados por nenhuma
-    // expressão (inclusive expressões de grupos, que reutilizam os paths).
     final Set<String> newPaths = newExpressions
         .map((expression) => expression.expressionImgPath)
         .toSet();
@@ -98,47 +145,31 @@ class AlternateGreetingsRepository {
     }
   }
 
-  /// Get all expressions from a VN. Optionally filter by expression sheet.
-  Future<List<ExpressionModel>> getExpressions(int vnScenarioId, {int? sheet}) async{
-    final query = db.select(db.expressions)
-      ..where((e) => e.vnScenarioId.equals(vnScenarioId));
-    if (sheet != null) {
-      query.where((e) => e.sheet.equals(sheet));
-    }
-    return query.get();
-  }
-
-  /// Watch all expressions from a VN. Optionally filter by expression sheet.
-  Stream<List<ExpressionModel>> watchExpressions(int vnScenarioId, {int? sheet}){
-    final query = db.select(db.expressions)
-      ..where((e) => e.vnScenarioId.equals(vnScenarioId));
-    if (sheet != null) {
-      query.where((e) => e.sheet.equals(sheet));
-    }
-    return query.watch();
-  }
-
-  /// Delete every expression of one sheet and its files (when unreferenced).
-  Future<void> deleteVnExpressions(int vnScenarioId, int sheet) async {
-    final List<ExpressionModel> vnExpressions = await getExpressions(
-      vnScenarioId,
+  /// Deletes one character expression sheet and its unreferenced files.
+  Future<void> deleteCharacterExpressionSheet(int characterId, int sheet) async {
+    final List<ExpressionModel> rows = await getCharacterExpressions(
+      characterId,
       sheet: sheet,
     );
-    await (db.delete(db.expressions)
-      ..where((e) => e.vnScenarioId.equals(vnScenarioId) & e.sheet.equals(sheet))).go();
+    await (db.delete(db.characterExpressions)
+          ..where((expression) =>
+              expression.characterId.equals(characterId) &
+              expression.sheet.equals(sheet)))
+        .go();
 
-    for (final ExpressionModel expression in vnExpressions) {
+    for (final ExpressionModel expression in rows) {
       await _deleteExpressionFileIfUnreferenced(expression.expressionImgPath);
     }
   }
 
-  /// Delete every expression sheet of a scenario and its files.
-  Future<void> deleteAllVnExpressions(int vnScenarioId) async {
-    final List<ExpressionModel> vnExpressions = await getExpressions(vnScenarioId);
-    await (db.delete(db.expressions)
-      ..where((e) => e.vnScenarioId.equals(vnScenarioId))).go();
+  /// Deletes every expression sheet of a character and its unreferenced files.
+  Future<void> deleteAllCharacterExpressions(int characterId) async {
+    final List<ExpressionModel> rows = await getCharacterExpressions(characterId);
+    await (db.delete(db.characterExpressions)
+          ..where((expression) => expression.characterId.equals(characterId)))
+        .go();
 
-    for (final ExpressionModel expression in vnExpressions) {
+    for (final ExpressionModel expression in rows) {
       await _deleteExpressionFileIfUnreferenced(expression.expressionImgPath);
     }
   }
@@ -150,8 +181,8 @@ class AlternateGreetingsRepository {
       return;
     }
     try {
-      final characterReference = await (db.select(db.expressions)
-            ..where((e) => e.expressionImgPath.equals(path))
+      final characterReference = await (db.select(db.characterExpressions)
+            ..where((expression) => expression.expressionImgPath.equals(path))
             ..limit(1))
           .getSingleOrNull();
       if (characterReference != null) {
@@ -159,7 +190,7 @@ class AlternateGreetingsRepository {
       }
 
       final groupReference = await (db.select(db.groupExpressions)
-            ..where((e) => e.expressionImgPath.equals(path))
+            ..where((expression) => expression.expressionImgPath.equals(path))
             ..limit(1))
           .getSingleOrNull();
       if (groupReference != null) {
@@ -260,19 +291,11 @@ class AlternateGreetingsRepository {
   }
 
   Future<void> updateVisualNovel(VisualNovelScenarioModel vnscenario) async {
-    try{
-      final expressions = await getExpressions(vnscenario.id!);
-      VisualNovelScenarioModel updatedVnScenario = VisualNovelScenarioModel(
-        id: vnscenario.id!,
-        characterId: vnscenario.characterId, 
-        content: vnscenario.content,
-        scenarioSummary: vnscenario.scenarioSummary,
-        backgroundImgPath: vnscenario.backgroundImgPath,
-        expressions: expressions,
-      );
-      await db.update(db.visualNovelScenarios).replace(updatedVnScenario.toCompanion());
-    }
-    catch (e) {
+    try {
+      await db
+          .update(db.visualNovelScenarios)
+          .replace(vnscenario.toCompanion());
+    } catch (e) {
       throw Exception("Database communication error: $e");
     }
   }

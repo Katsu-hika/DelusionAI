@@ -205,6 +205,7 @@ class GroupEditVnBackgroundPageState extends State<GroupEditVnBackgroundPage> {
       content: vnScenario.content,
       scenarioSummary: vnScenario.scenarioSummary,
       backgroundImgPath: bannerPathFinal,
+      initialExpressionSheet: vnScenario.initialExpressionSheet,
     );
 
     await locator<AlternateGreetingsRepository>().updateGroupVisualNovel(newVnScenario);

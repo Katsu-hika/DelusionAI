@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:chatia_proj/core/expression_sheets.dart';
 import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/materials/custom_text_button.dart';
@@ -10,6 +11,7 @@ import 'package:chatia_proj/repository/alternate_greetings_repository.dart';
 import 'package:chatia_proj/repository/appsettings_repository.dart' show AppsettingsRepository;
 import 'package:chatia_proj/repository/character_repository.dart';
 import 'package:chatia_proj/repository/chat_repository.dart';
+import 'package:chatia_proj/repository/group_repository.dart';
 import 'package:chatia_proj/repository/message_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -78,8 +80,8 @@ class _GroupListVnGreetingPageState extends State<GroupListVnGreetingPage> {
                             child: Text("Edit Background"),
                           ),
                           const PopupMenuItem<String>(
-                            value: 'edit expressions',
-                            child: Text("Edit Expressions"),
+                            value: 'initial expression sheet',
+                            child: Text("Initial Expression Sheet"),
                           ),
                           const PopupMenuItem<String>(
                             value: 'delete visual novel',
@@ -93,8 +95,8 @@ class _GroupListVnGreetingPageState extends State<GroupListVnGreetingPage> {
                           if(value == 'edit background'){
                             return locator<GoRouter>().go("/groups/${widget.groupId}/visualnovelgreetings/background/${vnGreetings[index].id!}");
                           }
-                          if(value == 'edit expressions'){
-                            return locator<GoRouter>().go("/groups/${widget.groupId}/visualnovelgreetings/expressions/${vnGreetings[index].id!}");
+                          if(value == 'initial expression sheet'){
+                            return _pickInitialGroupExpressionSheet(vnGreetings[index]);
                           }
                           if(value == 'delete visual novel'){
                             return confirmDelete(vnGreetings[index].id!);
@@ -120,6 +122,100 @@ class _GroupListVnGreetingPageState extends State<GroupListVnGreetingPage> {
           }
         }, child: const Icon(Icons.add)),
     );
+  }
+
+  Future<void> _pickInitialGroupExpressionSheet(
+    GroupVisualNovelScenarioModel vnScenario,
+  ) async {
+    final group = await locator<GroupRepository>().getGroup(widget.groupId);
+    if (!mounted) return;
+    if (group == null) {
+      SnackbarService.showSnackbar('Group not found.');
+      return;
+    }
+
+    final repo = locator<AlternateGreetingsRepository>();
+    final expressions1 =
+        await repo.getCharacterExpressions(group.characterId1);
+    final expressions2 =
+        await repo.getCharacterExpressions(group.characterId2);
+    if (!mounted) return;
+
+    final Set<int> availableSheets = <int>{
+      ...expressions1.map((expression) => expression.sheet),
+      ...expressions2.map((expression) => expression.sheet),
+    };
+    if (availableSheets.isEmpty) {
+      SnackbarService.showSnackbar(
+        'These characters have no expression sheets yet. Add them from the character profiles first.',
+      );
+      return;
+    }
+
+    final Set<int> options = <int>{
+      ...availableSheets,
+      vnScenario.initialExpressionSheet,
+    };
+    final List<int> sortedOptions = options.toList()..sort();
+    final int? selected = await showDialog<int>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Initial Expression Sheet'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: sortedOptions.map((int sheet) {
+                final bool isCurrent =
+                    sheet == vnScenario.initialExpressionSheet;
+                final bool isAvailable = availableSheets.contains(sheet);
+                return ListTile(
+                  leading: Icon(
+                    isCurrent ? Icons.check_circle : Icons.layers_outlined,
+                  ),
+                  title: Text(expressionSheetLabel(sheet)),
+                  subtitle: isAvailable
+                      ? null
+                      : const Text('This sheet is no longer uploaded.'),
+                  onTap: () => Navigator.pop(context, sheet),
+                );
+              }).toList(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || selected == null) return;
+    if (selected == vnScenario.initialExpressionSheet) return;
+
+    try {
+      await repo.updateGroupVisualNovel(
+        GroupVisualNovelScenarioModel(
+          id: vnScenario.id,
+          groupId: vnScenario.groupId,
+          content: vnScenario.content,
+          scenarioSummary: vnScenario.scenarioSummary,
+          backgroundImgPath: vnScenario.backgroundImgPath,
+          initialExpressionSheet: selected,
+        ),
+      );
+      if (!mounted) return;
+      SnackbarService.showSnackbar(
+        'Initial expression sheet set to ${expressionSheetLabel(selected)}.',
+      );
+    } catch (e) {
+      SnackbarService.showSnackbar(
+        'Could not update the initial expression sheet: $e',
+      );
+    }
   }
 
   Future<String?> _createOrImportOptions() async {

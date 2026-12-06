@@ -16,11 +16,11 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 class EditExpressionsPage extends StatefulWidget {
-  final int vnScenarioId;
+  final int characterId;
   final int initialSheet;
 
   const EditExpressionsPage({
-    required this.vnScenarioId,
+    required this.characterId,
     this.initialSheet = 1,
     super.key,
   });
@@ -31,52 +31,66 @@ class EditExpressionsPage extends StatefulWidget {
 
 class _EditExpressionsPageState extends State<EditExpressionsPage> {
   late Future<List<ExpressionModel>> futureExpressions;
-  late int _selectedSheet;
-
-  final Map<int, List<File?>> _sheetImages = {
-    for (int sheet = 1; sheet <= kMaxExpressionSheets; sheet++)
-      sheet: List<File?>.filled(kExpressionNames.length, null),
-  };
+  final Map<int, List<File?>> _sheetImages = <int, List<File?>>{};
+  final Set<int> _savedSheets = <int>{};
   final Set<int> _dirtySheets = <int>{};
+  int? _selectedSheet;
   bool _isLoaded = false;
+
+  List<int> get _availableSheets {
+    final List<int> sheets = _sheetImages.keys.toList()..sort();
+    return sheets;
+  }
 
   @override
   void initState() {
     super.initState();
-    _selectedSheet = widget.initialSheet < 1
-        ? 1
-        : widget.initialSheet > kMaxExpressionSheets
-            ? kMaxExpressionSheets
-            : widget.initialSheet;
     futureExpressions = locator<AlternateGreetingsRepository>()
-        .getExpressions(widget.vnScenarioId);
+        .getCharacterExpressions(widget.characterId);
   }
 
   void _loadExpressions(List<ExpressionModel> expressions) {
     for (final ExpressionModel expression in expressions) {
-      if (expression.sheet < 1 || expression.sheet > kMaxExpressionSheets) {
+      if (expression.sheet < 1) {
         continue;
       }
       final int index = kExpressionNames.indexOf(expression.name);
       if (index < 0) {
         continue;
       }
-      final List<File?> slot = _sheetImages[expression.sheet]!;
+      final List<File?> slot = _sheetImages.putIfAbsent(
+        expression.sheet,
+        () => List<File?>.filled(kExpressionNames.length, null),
+      );
       if (slot[index] == null) {
         slot[index] = File(expression.expressionImgPath);
       }
     }
+    _savedSheets.addAll(_sheetImages.keys);
+    final List<int> available = _availableSheets;
+    _selectedSheet = _sheetImages.containsKey(widget.initialSheet)
+        ? widget.initialSheet
+        : (available.isNotEmpty ? available.first : null);
     _isLoaded = true;
   }
 
+  Future<void> _uploadNewSheet() async {
+    final int sheet = _availableSheets.isEmpty ? 1 : _availableSheets.last + 1;
+    await _uploadZipForSheet(sheet);
+  }
+
   Future<void> _uploadZipForSelectedSheet() async {
-    final int sheet = _selectedSheet;
+    final int? sheet = _selectedSheet;
+    if (sheet == null) return;
+    await _uploadZipForSheet(sheet);
+  }
+
+  Future<void> _uploadZipForSheet(int sheet) async {
     final FilePickerResult? result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
       withData: true,
     );
-
     if (result == null ||
         result.files.isEmpty ||
         result.files.first.bytes == null) {
@@ -90,18 +104,17 @@ class _EditExpressionsPageState extends State<EditExpressionsPage> {
         tempDir: tempDir,
         sheet: sheet,
       );
-
       if (!files.any((File? file) => file != null)) {
         SnackbarService.showSnackbar(
           'No valid expression PNGs were found in the zip file.',
         );
         return;
       }
-
       if (!mounted) return;
       setState(() {
         _sheetImages[sheet] = files;
         _dirtySheets.add(sheet);
+        _selectedSheet = sheet;
       });
     } catch (e) {
       SnackbarService.showSnackbar('Could not read the expression zip: $e');
@@ -121,25 +134,29 @@ class _EditExpressionsPageState extends State<EditExpressionsPage> {
         if (!files.any((File? file) => file != null)) {
           continue;
         }
-
         final List<ExpressionModel> expressions = await buildExpressionModels(
           files: files,
-          vnScenarioId: widget.vnScenarioId,
+          characterId: widget.characterId,
           sheet: sheet,
         );
         await locator<AlternateGreetingsRepository>()
-            .updateVnExpressionsSimple(widget.vnScenarioId, expressions, sheet);
+            .updateCharacterExpressionSheet(
+              widget.characterId,
+              expressions,
+              sheet,
+            );
 
-        // Keep pointing at the permanent files instead of the temporary ones.
         final Map<int, File> savedFiles = <int, File>{
           for (final ExpressionModel expression in expressions)
-            kExpressionNames.indexOf(expression.name):
-                File(expression.expressionImgPath),
+            kExpressionNames.indexOf(expression.name): File(
+              expression.expressionImgPath,
+            ),
         };
         _sheetImages[sheet] = List<File?>.generate(
           kExpressionNames.length,
           (int index) => savedFiles[index],
         );
+        _savedSheets.add(sheet);
       }
 
       if (!mounted) return;
@@ -153,7 +170,9 @@ class _EditExpressionsPageState extends State<EditExpressionsPage> {
   }
 
   Future<void> _confirmDeleteSelectedSheet() async {
-    final int sheet = _selectedSheet;
+    final int? sheet = _selectedSheet;
+    if (sheet == null) return;
+
     final bool? deleted = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
@@ -180,17 +199,20 @@ class _EditExpressionsPageState extends State<EditExpressionsPage> {
       },
     );
 
-    if (deleted != true) {
-      return;
-    }
+    if (deleted != true) return;
 
     try {
-      await locator<AlternateGreetingsRepository>()
-          .deleteVnExpressions(widget.vnScenarioId, sheet);
+      if (_savedSheets.contains(sheet)) {
+        await locator<AlternateGreetingsRepository>()
+            .deleteCharacterExpressionSheet(widget.characterId, sheet);
+      }
       if (!mounted) return;
       setState(() {
-        _sheetImages[sheet] = List<File?>.filled(kExpressionNames.length, null);
+        _sheetImages.remove(sheet);
+        _savedSheets.remove(sheet);
         _dirtySheets.remove(sheet);
+        final List<int> available = _availableSheets;
+        _selectedSheet = available.isEmpty ? null : available.first;
       });
       SnackbarService.showSnackbar('${expressionSheetLabel(sheet)} deleted.');
     } catch (e) {
@@ -202,124 +224,122 @@ class _EditExpressionsPageState extends State<EditExpressionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          title: const Text('Edit Expressions'),
-          centerTitle: true,
-          actions: [
-            FutureTextButton(
-              onPressed: _isLoaded && _dirtySheets.isNotEmpty
-                  ? _saveDirtySheets
-                  : null,
-              child: const Text('Save', style: TextStyle(fontSize: 18)),
+    return FutureBuilder<List<ExpressionModel>>(
+      future: futureExpressions,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return ErrorPage(errorException: snapshot.error);
+        }
+
+        final List<ExpressionModel> expressions = snapshot.data ?? [];
+        if (!_isLoaded) {
+          _loadExpressions(expressions);
+        }
+
+        return GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: Scaffold(
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              title: const Text('Edit Expressions'),
+              centerTitle: true,
+              actions: [
+                IconButton(
+                  tooltip: 'Add expression sheet',
+                  onPressed: _isLoaded ? _uploadNewSheet : null,
+                  icon: const Icon(Icons.add),
+                ),
+                FutureTextButton(
+                  onPressed: _isLoaded && _dirtySheets.isNotEmpty
+                      ? _saveDirtySheets
+                      : null,
+                  child: const Text('Save', style: TextStyle(fontSize: 18)),
+                ),
+              ],
             ),
-          ],
-        ),
-        extendBodyBehindAppBar: true,
-        body: FutureBuilder<List<ExpressionModel>>(
-          future: futureExpressions,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return ErrorPage(errorException: snapshot.error);
-            }
-
-            final List<ExpressionModel> expressions = snapshot.data ?? [];
-            if (!_isLoaded) {
-              _loadExpressions(expressions);
-            }
-
-            return SafeArea(
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                      child: InputDecorator(
-                        decoration: const InputDecoration(
-                          border: OutlineInputBorder(),
-                          labelText: 'Expression Sheet',
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<int>(
-                            value: _selectedSheet,
-                            isExpanded: true,
-                            items: List<DropdownMenuItem<int>>.generate(
-                              kMaxExpressionSheets,
-                              (int index) {
-                                final int sheet = index + 1;
-                                final bool hasImages = _sheetImages[sheet]!
-                                    .any((File? file) => file != null);
-                                final bool isDirty =
-                                    _dirtySheets.contains(sheet);
-                                return DropdownMenuItem<int>(
-                                  value: sheet,
-                                  child: Text(
-                                    '${expressionSheetLabel(sheet)}'
-                                    '${hasImages ? '' : ' (empty)'}'
-                                    '${isDirty ? ' *' : ''}',
-                                  ),
-                                );
-                              },
+            extendBodyBehindAppBar: true,
+            body: SafeArea(
+              child: _sheetImages.isEmpty
+                  ? _buildEmptyState()
+                  : Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                          child: InputDecorator(
+                            decoration: const InputDecoration(
+                              border: OutlineInputBorder(),
+                              labelText: 'Expression Sheet',
                             ),
-                            onChanged: (int? sheet) {
-                              if (sheet == null) return;
-                              setState(() {
-                                _selectedSheet = sheet;
-                              });
-                            },
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<int>(
+                                value: _selectedSheet,
+                                isExpanded: true,
+                                items: _availableSheets.map((int sheet) {
+                                  final bool isDirty = _dirtySheets.contains(
+                                    sheet,
+                                  );
+                                  return DropdownMenuItem<int>(
+                                    value: sheet,
+                                    child: Text(
+                                      '${expressionSheetLabel(sheet)}'
+                                      '${isDirty ? ' *' : ''}',
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (int? sheet) {
+                                  if (sheet == null) return;
+                                  setState(() {
+                                    _selectedSheet = sheet;
+                                  });
+                                },
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        Expanded(child: _buildSelectedSheet()),
+                      ],
                     ),
-                    Expanded(child: _buildSelectedSheet()),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildSelectedSheet() {
-    final int sheet = _selectedSheet;
-    final List<File?> images = _sheetImages[sheet]!;
-    final bool hasImages = images.any((File? file) => file != null);
-
-    if (!hasImages) {
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          FutureIconButton(
-            onPressed: _uploadZipForSelectedSheet,
-            icon: const Icon(Icons.upload, size: 100),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              '''Upload a zip file containing ${expressionSheetLabel(sheet)}.
+  Widget _buildEmptyState() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        FutureIconButton(
+          onPressed: _uploadNewSheet,
+          icon: const Icon(Icons.upload, size: 100),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            '''Upload a zip file containing an expression sheet.
 Valid expressions are:
 
 ${kExpressionNames.join(', ')}
 
-Keep the expressions in PNG format; the filenames must match the listed expressions exactly.''',
-              textAlign: TextAlign.center,
-              style: const TextStyle(height: 1.5, fontSize: 15),
-            ),
+Keep the expressions in PNG format; the filenames must match the listed expressions exactly. You can add as many sheets as you want.''',
+            textAlign: TextAlign.center,
+            style: const TextStyle(height: 1.5, fontSize: 15),
           ),
-        ],
-      );
-    }
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSelectedSheet() {
+    final int? sheet = _selectedSheet;
+    if (sheet == null) return _buildEmptyState();
+    final List<File?> images = _sheetImages[sheet]!;
 
     return Column(
       children: [
@@ -329,7 +349,9 @@ Keep the expressions in PNG format; the filenames must match the listed expressi
             childAspectRatio: 1.0,
             mainAxisSpacing: 10,
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            children: List<Widget>.generate(kExpressionNames.length, (int index) {
+            children: List<Widget>.generate(kExpressionNames.length, (
+              int index,
+            ) {
               final File? file = images[index];
               return Column(
                 children: [
@@ -376,6 +398,13 @@ Keep the expressions in PNG format; the filenames must match the listed expressi
                 width: double.infinity,
                 onPressed: _confirmDeleteSelectedSheet,
                 child: Text('Delete ${expressionSheetLabel(sheet)}'),
+              ),
+              const SizedBox(height: 8),
+              FutureButton(
+                width: double.infinity,
+                leadingIcon: const Icon(Icons.add),
+                onPressed: _uploadNewSheet,
+                child: const Text('Add another expression sheet'),
               ),
             ],
           ),

@@ -205,6 +205,7 @@ class EditVnBackgroundPageState extends State<EditVnBackgroundPage> {
       content: vnScenario.content,
       scenarioSummary: vnScenario.scenarioSummary,
       backgroundImgPath: bannerPathFinal,
+      startingExpressionSheet: vnScenario.startingExpressionSheet,
     );
 
     await locator<AlternateGreetingsRepository>().updateVisualNovel(newVnScenario);

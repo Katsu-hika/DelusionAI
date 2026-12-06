@@ -1,7 +1,8 @@
 import 'package:path/path.dart' as p;
 
-/// Maximum number of optional expression sheets a visual novel scenario can have.
-const int kMaxExpressionSheets = 10;
+/// Legacy limit used by the group expression screens. Character expression
+/// sheets are unlimited; this only keeps the older group UI bounded.
+const int kMaxExpressionSheets = 15;
 
 /// Expression labels expected inside every expression sheet zip.
 const List<String> kExpressionNames = [
@@ -34,7 +35,7 @@ String expressionSheetLabel(int sheet) => 'Expression Sheet $sheet';
 /// Supported names:
 /// * `expressions.zip` (legacy standard set) -> sheet 1
 /// * `expressions +18.zip` (legacy NSFW set) -> sheet 2
-/// * `expressions sheet 3.zip` ... `expressions sheet 10.zip`
+/// * `expressions sheet 3.zip`, `expressions sheet 11.zip`, ...
 ///
 /// Separators are optional, so `expressions_sheet_3.zip`,
 /// `expressions-sheet-3.zip` and `expressionssheet3.zip` are also accepted.
@@ -60,14 +61,15 @@ int? expressionSheetFromZipFileName(String fileName) {
     return 2;
   }
 
-  final RegExpMatch? match =
-      RegExp(r'^expressions?(?:[ ]?sheet)?[ ]?(\d{1,2})$').firstMatch(normalized);
+  final RegExpMatch? match = RegExp(
+    r'^expressions?(?:[ ]?sheet)?[ ]?(\d{1,3})$',
+  ).firstMatch(normalized);
   if (match == null) {
     return null;
   }
 
   final int? sheet = int.tryParse(match.group(1)!);
-  if (sheet == null || sheet < 1 || sheet > kMaxExpressionSheets) {
+  if (sheet == null || sheet < 1) {
     return null;
   }
   return sheet;

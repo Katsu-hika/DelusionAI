@@ -504,6 +504,18 @@ class $VisualNovelScenariosTable extends VisualNovelScenarios
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _startingExpressionSheetMeta =
+      const VerificationMeta('startingExpressionSheet');
+  @override
+  late final GeneratedColumn<int> startingExpressionSheet =
+      GeneratedColumn<int>(
+        'starting_expression_sheet',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(1),
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -511,6 +523,7 @@ class $VisualNovelScenariosTable extends VisualNovelScenarios
     content,
     scenarioSummary,
     backgroundImgPath,
+    startingExpressionSheet,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -564,6 +577,15 @@ class $VisualNovelScenariosTable extends VisualNovelScenarios
         ),
       );
     }
+    if (data.containsKey('starting_expression_sheet')) {
+      context.handle(
+        _startingExpressionSheetMeta,
+        startingExpressionSheet.isAcceptableOrUnknown(
+          data['starting_expression_sheet']!,
+          _startingExpressionSheetMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -596,6 +618,10 @@ class $VisualNovelScenariosTable extends VisualNovelScenarios
         DriftSqlType.string,
         data['${effectivePrefix}background_img_path'],
       ),
+      startingExpressionSheet: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}starting_expression_sheet'],
+      )!,
     );
   }
 
@@ -612,12 +638,14 @@ class VisualNovelScenariosCompanion
   final Value<String> content;
   final Value<String?> scenarioSummary;
   final Value<String?> backgroundImgPath;
+  final Value<int> startingExpressionSheet;
   const VisualNovelScenariosCompanion({
     this.id = const Value.absent(),
     this.characterId = const Value.absent(),
     this.content = const Value.absent(),
     this.scenarioSummary = const Value.absent(),
     this.backgroundImgPath = const Value.absent(),
+    this.startingExpressionSheet = const Value.absent(),
   });
   VisualNovelScenariosCompanion.insert({
     this.id = const Value.absent(),
@@ -625,6 +653,7 @@ class VisualNovelScenariosCompanion
     required String content,
     this.scenarioSummary = const Value.absent(),
     this.backgroundImgPath = const Value.absent(),
+    this.startingExpressionSheet = const Value.absent(),
   }) : characterId = Value(characterId),
        content = Value(content);
   static Insertable<VisualNovelScenarioModel> custom({
@@ -633,6 +662,7 @@ class VisualNovelScenariosCompanion
     Expression<String>? content,
     Expression<String>? scenarioSummary,
     Expression<String>? backgroundImgPath,
+    Expression<int>? startingExpressionSheet,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -640,6 +670,8 @@ class VisualNovelScenariosCompanion
       if (content != null) 'content': content,
       if (scenarioSummary != null) 'scenario_summary': scenarioSummary,
       if (backgroundImgPath != null) 'background_img_path': backgroundImgPath,
+      if (startingExpressionSheet != null)
+        'starting_expression_sheet': startingExpressionSheet,
     });
   }
 
@@ -649,6 +681,7 @@ class VisualNovelScenariosCompanion
     Value<String>? content,
     Value<String?>? scenarioSummary,
     Value<String?>? backgroundImgPath,
+    Value<int>? startingExpressionSheet,
   }) {
     return VisualNovelScenariosCompanion(
       id: id ?? this.id,
@@ -656,6 +689,8 @@ class VisualNovelScenariosCompanion
       content: content ?? this.content,
       scenarioSummary: scenarioSummary ?? this.scenarioSummary,
       backgroundImgPath: backgroundImgPath ?? this.backgroundImgPath,
+      startingExpressionSheet:
+          startingExpressionSheet ?? this.startingExpressionSheet,
     );
   }
 
@@ -677,6 +712,11 @@ class VisualNovelScenariosCompanion
     if (backgroundImgPath.present) {
       map['background_img_path'] = Variable<String>(backgroundImgPath.value);
     }
+    if (startingExpressionSheet.present) {
+      map['starting_expression_sheet'] = Variable<int>(
+        startingExpressionSheet.value,
+      );
+    }
     return map;
   }
 
@@ -687,7 +727,8 @@ class VisualNovelScenariosCompanion
           ..write('characterId: $characterId, ')
           ..write('content: $content, ')
           ..write('scenarioSummary: $scenarioSummary, ')
-          ..write('backgroundImgPath: $backgroundImgPath')
+          ..write('backgroundImgPath: $backgroundImgPath, ')
+          ..write('startingExpressionSheet: $startingExpressionSheet')
           ..write(')'))
         .toString();
   }
@@ -776,6 +817,39 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _selectedExpressionSheetMeta =
+      const VerificationMeta('selectedExpressionSheet');
+  @override
+  late final GeneratedColumn<int> selectedExpressionSheet =
+      GeneratedColumn<int>(
+        'selected_expression_sheet',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _selectedGroupExpressionSheetCharacter1Meta =
+      const VerificationMeta('selectedGroupExpressionSheetCharacter1');
+  @override
+  late final GeneratedColumn<int> selectedGroupExpressionSheetCharacter1 =
+      GeneratedColumn<int>(
+        'selected_group_expression_sheet_character1',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _selectedGroupExpressionSheetCharacter2Meta =
+      const VerificationMeta('selectedGroupExpressionSheetCharacter2');
+  @override
+  late final GeneratedColumn<int> selectedGroupExpressionSheetCharacter2 =
+      GeneratedColumn<int>(
+        'selected_group_expression_sheet_character2',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -785,6 +859,9 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
     vnScenarioId,
     createdAt,
     lastMessage,
+    selectedExpressionSheet,
+    selectedGroupExpressionSheetCharacter1,
+    selectedGroupExpressionSheetCharacter2,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -853,6 +930,33 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
     } else if (isInserting) {
       context.missing(_lastMessageMeta);
     }
+    if (data.containsKey('selected_expression_sheet')) {
+      context.handle(
+        _selectedExpressionSheetMeta,
+        selectedExpressionSheet.isAcceptableOrUnknown(
+          data['selected_expression_sheet']!,
+          _selectedExpressionSheetMeta,
+        ),
+      );
+    }
+    if (data.containsKey('selected_group_expression_sheet_character1')) {
+      context.handle(
+        _selectedGroupExpressionSheetCharacter1Meta,
+        selectedGroupExpressionSheetCharacter1.isAcceptableOrUnknown(
+          data['selected_group_expression_sheet_character1']!,
+          _selectedGroupExpressionSheetCharacter1Meta,
+        ),
+      );
+    }
+    if (data.containsKey('selected_group_expression_sheet_character2')) {
+      context.handle(
+        _selectedGroupExpressionSheetCharacter2Meta,
+        selectedGroupExpressionSheetCharacter2.isAcceptableOrUnknown(
+          data['selected_group_expression_sheet_character2']!,
+          _selectedGroupExpressionSheetCharacter2Meta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -890,6 +994,18 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
         DriftSqlType.int,
         data['${effectivePrefix}group_id'],
       ),
+      selectedExpressionSheet: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}selected_expression_sheet'],
+      ),
+      selectedGroupExpressionSheetCharacter1: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}selected_group_expression_sheet_character1'],
+      ),
+      selectedGroupExpressionSheetCharacter2: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}selected_group_expression_sheet_character2'],
+      ),
     );
   }
 
@@ -907,6 +1023,9 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
   final Value<int> vnScenarioId;
   final Value<DateTime> createdAt;
   final Value<DateTime> lastMessage;
+  final Value<int?> selectedExpressionSheet;
+  final Value<int?> selectedGroupExpressionSheetCharacter1;
+  final Value<int?> selectedGroupExpressionSheetCharacter2;
   const ChatsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -915,6 +1034,9 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     this.vnScenarioId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.lastMessage = const Value.absent(),
+    this.selectedExpressionSheet = const Value.absent(),
+    this.selectedGroupExpressionSheetCharacter1 = const Value.absent(),
+    this.selectedGroupExpressionSheetCharacter2 = const Value.absent(),
   });
   ChatsCompanion.insert({
     this.id = const Value.absent(),
@@ -924,6 +1046,9 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     required int vnScenarioId,
     required DateTime createdAt,
     required DateTime lastMessage,
+    this.selectedExpressionSheet = const Value.absent(),
+    this.selectedGroupExpressionSheetCharacter1 = const Value.absent(),
+    this.selectedGroupExpressionSheetCharacter2 = const Value.absent(),
   }) : name = Value(name),
        type = Value(type),
        vnScenarioId = Value(vnScenarioId),
@@ -937,6 +1062,9 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     Expression<int>? vnScenarioId,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? lastMessage,
+    Expression<int>? selectedExpressionSheet,
+    Expression<int>? selectedGroupExpressionSheetCharacter1,
+    Expression<int>? selectedGroupExpressionSheetCharacter2,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -946,6 +1074,14 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
       if (vnScenarioId != null) 'vn_scenario_id': vnScenarioId,
       if (createdAt != null) 'created_at': createdAt,
       if (lastMessage != null) 'last_message': lastMessage,
+      if (selectedExpressionSheet != null)
+        'selected_expression_sheet': selectedExpressionSheet,
+      if (selectedGroupExpressionSheetCharacter1 != null)
+        'selected_group_expression_sheet_character1':
+            selectedGroupExpressionSheetCharacter1,
+      if (selectedGroupExpressionSheetCharacter2 != null)
+        'selected_group_expression_sheet_character2':
+            selectedGroupExpressionSheetCharacter2,
     });
   }
 
@@ -957,6 +1093,9 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     Value<int>? vnScenarioId,
     Value<DateTime>? createdAt,
     Value<DateTime>? lastMessage,
+    Value<int?>? selectedExpressionSheet,
+    Value<int?>? selectedGroupExpressionSheetCharacter1,
+    Value<int?>? selectedGroupExpressionSheetCharacter2,
   }) {
     return ChatsCompanion(
       id: id ?? this.id,
@@ -966,6 +1105,14 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
       vnScenarioId: vnScenarioId ?? this.vnScenarioId,
       createdAt: createdAt ?? this.createdAt,
       lastMessage: lastMessage ?? this.lastMessage,
+      selectedExpressionSheet:
+          selectedExpressionSheet ?? this.selectedExpressionSheet,
+      selectedGroupExpressionSheetCharacter1:
+          selectedGroupExpressionSheetCharacter1 ??
+          this.selectedGroupExpressionSheetCharacter1,
+      selectedGroupExpressionSheetCharacter2:
+          selectedGroupExpressionSheetCharacter2 ??
+          this.selectedGroupExpressionSheetCharacter2,
     );
   }
 
@@ -993,6 +1140,21 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     if (lastMessage.present) {
       map['last_message'] = Variable<DateTime>(lastMessage.value);
     }
+    if (selectedExpressionSheet.present) {
+      map['selected_expression_sheet'] = Variable<int>(
+        selectedExpressionSheet.value,
+      );
+    }
+    if (selectedGroupExpressionSheetCharacter1.present) {
+      map['selected_group_expression_sheet_character1'] = Variable<int>(
+        selectedGroupExpressionSheetCharacter1.value,
+      );
+    }
+    if (selectedGroupExpressionSheetCharacter2.present) {
+      map['selected_group_expression_sheet_character2'] = Variable<int>(
+        selectedGroupExpressionSheetCharacter2.value,
+      );
+    }
     return map;
   }
 
@@ -1005,7 +1167,14 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
           ..write('groupId: $groupId, ')
           ..write('vnScenarioId: $vnScenarioId, ')
           ..write('createdAt: $createdAt, ')
-          ..write('lastMessage: $lastMessage')
+          ..write('lastMessage: $lastMessage, ')
+          ..write('selectedExpressionSheet: $selectedExpressionSheet, ')
+          ..write(
+            'selectedGroupExpressionSheetCharacter1: $selectedGroupExpressionSheetCharacter1, ',
+          )
+          ..write(
+            'selectedGroupExpressionSheetCharacter2: $selectedGroupExpressionSheetCharacter2',
+          )
           ..write(')'))
         .toString();
   }
@@ -3624,12 +3793,12 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   }
 }
 
-class $ExpressionsTable extends Expressions
-    with TableInfo<$ExpressionsTable, ExpressionModel> {
+class $CharacterExpressionsTable extends CharacterExpressions
+    with TableInfo<$CharacterExpressionsTable, ExpressionModel> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $ExpressionsTable(this.attachedDatabase, [this._alias]);
+  $CharacterExpressionsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -3641,6 +3810,20 @@ class $ExpressionsTable extends Expressions
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _characterIdMeta = const VerificationMeta(
+    'characterId',
+  );
+  @override
+  late final GeneratedColumn<int> characterId = GeneratedColumn<int>(
+    'character_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES characters (id) ON DELETE CASCADE',
     ),
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
@@ -3662,33 +3845,6 @@ class $ExpressionsTable extends Expressions
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-  );
-  static const VerificationMeta _vnScenarioIdMeta = const VerificationMeta(
-    'vnScenarioId',
-  );
-  @override
-  late final GeneratedColumn<int> vnScenarioId = GeneratedColumn<int>(
-    'vn_scenario_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES visual_novel_scenarios (id) ON DELETE CASCADE',
-    ),
-  );
-  static const VerificationMeta _nudeMeta = const VerificationMeta('nude');
-  @override
-  late final GeneratedColumn<bool> nude = GeneratedColumn<bool>(
-    'nude',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("nude" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
   );
   static const VerificationMeta _sheetMeta = const VerificationMeta('sheet');
   @override
@@ -3715,10 +3871,9 @@ class $ExpressionsTable extends Expressions
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    characterId,
     name,
     meaning,
-    vnScenarioId,
-    nude,
     sheet,
     expressionImgPath,
   ];
@@ -3726,7 +3881,7 @@ class $ExpressionsTable extends Expressions
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'expressions';
+  static const String $name = 'character_expressions';
   @override
   VerificationContext validateIntegrity(
     Insertable<ExpressionModel> instance, {
@@ -3736,6 +3891,17 @@ class $ExpressionsTable extends Expressions
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('character_id')) {
+      context.handle(
+        _characterIdMeta,
+        characterId.isAcceptableOrUnknown(
+          data['character_id']!,
+          _characterIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_characterIdMeta);
     }
     if (data.containsKey('name')) {
       context.handle(
@@ -3752,23 +3918,6 @@ class $ExpressionsTable extends Expressions
       );
     } else if (isInserting) {
       context.missing(_meaningMeta);
-    }
-    if (data.containsKey('vn_scenario_id')) {
-      context.handle(
-        _vnScenarioIdMeta,
-        vnScenarioId.isAcceptableOrUnknown(
-          data['vn_scenario_id']!,
-          _vnScenarioIdMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_vnScenarioIdMeta);
-    }
-    if (data.containsKey('nude')) {
-      context.handle(
-        _nudeMeta,
-        nude.isAcceptableOrUnknown(data['nude']!, _nudeMeta),
-      );
     }
     if (data.containsKey('sheet')) {
       context.handle(
@@ -3800,6 +3949,10 @@ class $ExpressionsTable extends Expressions
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
+      characterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}character_id'],
+      )!,
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}name'],
@@ -3807,10 +3960,6 @@ class $ExpressionsTable extends Expressions
       meaning: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}meaning'],
-      )!,
-      vnScenarioId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}vn_scenario_id'],
       )!,
       expressionImgPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -3820,83 +3969,72 @@ class $ExpressionsTable extends Expressions
         DriftSqlType.int,
         data['${effectivePrefix}sheet'],
       )!,
-      nude: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}nude'],
-      )!,
     );
   }
 
   @override
-  $ExpressionsTable createAlias(String alias) {
-    return $ExpressionsTable(attachedDatabase, alias);
+  $CharacterExpressionsTable createAlias(String alias) {
+    return $CharacterExpressionsTable(attachedDatabase, alias);
   }
 }
 
-class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
+class CharacterExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
   final Value<int> id;
+  final Value<int> characterId;
   final Value<String> name;
   final Value<String> meaning;
-  final Value<int> vnScenarioId;
-  final Value<bool> nude;
   final Value<int> sheet;
   final Value<String> expressionImgPath;
-  const ExpressionsCompanion({
+  const CharacterExpressionsCompanion({
     this.id = const Value.absent(),
+    this.characterId = const Value.absent(),
     this.name = const Value.absent(),
     this.meaning = const Value.absent(),
-    this.vnScenarioId = const Value.absent(),
-    this.nude = const Value.absent(),
     this.sheet = const Value.absent(),
     this.expressionImgPath = const Value.absent(),
   });
-  ExpressionsCompanion.insert({
+  CharacterExpressionsCompanion.insert({
     this.id = const Value.absent(),
+    required int characterId,
     required String name,
     required String meaning,
-    required int vnScenarioId,
-    this.nude = const Value.absent(),
     this.sheet = const Value.absent(),
     required String expressionImgPath,
-  }) : name = Value(name),
+  }) : characterId = Value(characterId),
+       name = Value(name),
        meaning = Value(meaning),
-       vnScenarioId = Value(vnScenarioId),
        expressionImgPath = Value(expressionImgPath);
   static Insertable<ExpressionModel> custom({
     Expression<int>? id,
+    Expression<int>? characterId,
     Expression<String>? name,
     Expression<String>? meaning,
-    Expression<int>? vnScenarioId,
-    Expression<bool>? nude,
     Expression<int>? sheet,
     Expression<String>? expressionImgPath,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (characterId != null) 'character_id': characterId,
       if (name != null) 'name': name,
       if (meaning != null) 'meaning': meaning,
-      if (vnScenarioId != null) 'vn_scenario_id': vnScenarioId,
-      if (nude != null) 'nude': nude,
       if (sheet != null) 'sheet': sheet,
       if (expressionImgPath != null) 'expression_img_path': expressionImgPath,
     });
   }
 
-  ExpressionsCompanion copyWith({
+  CharacterExpressionsCompanion copyWith({
     Value<int>? id,
+    Value<int>? characterId,
     Value<String>? name,
     Value<String>? meaning,
-    Value<int>? vnScenarioId,
-    Value<bool>? nude,
     Value<int>? sheet,
     Value<String>? expressionImgPath,
   }) {
-    return ExpressionsCompanion(
+    return CharacterExpressionsCompanion(
       id: id ?? this.id,
+      characterId: characterId ?? this.characterId,
       name: name ?? this.name,
       meaning: meaning ?? this.meaning,
-      vnScenarioId: vnScenarioId ?? this.vnScenarioId,
-      nude: nude ?? this.nude,
       sheet: sheet ?? this.sheet,
       expressionImgPath: expressionImgPath ?? this.expressionImgPath,
     );
@@ -3908,17 +4046,14 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
+    if (characterId.present) {
+      map['character_id'] = Variable<int>(characterId.value);
+    }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
     if (meaning.present) {
       map['meaning'] = Variable<String>(meaning.value);
-    }
-    if (vnScenarioId.present) {
-      map['vn_scenario_id'] = Variable<int>(vnScenarioId.value);
-    }
-    if (nude.present) {
-      map['nude'] = Variable<bool>(nude.value);
     }
     if (sheet.present) {
       map['sheet'] = Variable<int>(sheet.value);
@@ -3931,12 +4066,11 @@ class ExpressionsCompanion extends UpdateCompanion<ExpressionModel> {
 
   @override
   String toString() {
-    return (StringBuffer('ExpressionsCompanion(')
+    return (StringBuffer('CharacterExpressionsCompanion(')
           ..write('id: $id, ')
+          ..write('characterId: $characterId, ')
           ..write('name: $name, ')
           ..write('meaning: $meaning, ')
-          ..write('vnScenarioId: $vnScenarioId, ')
-          ..write('nude: $nude, ')
           ..write('sheet: $sheet, ')
           ..write('expressionImgPath: $expressionImgPath')
           ..write(')'))
@@ -4546,6 +4680,17 @@ class $GroupVisualNovelScenariosTable extends GroupVisualNovelScenarios
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _initialExpressionSheetMeta =
+      const VerificationMeta('initialExpressionSheet');
+  @override
+  late final GeneratedColumn<int> initialExpressionSheet = GeneratedColumn<int>(
+    'initial_expression_sheet',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4553,6 +4698,7 @@ class $GroupVisualNovelScenariosTable extends GroupVisualNovelScenarios
     content,
     scenarioSummary,
     backgroundImgPath,
+    initialExpressionSheet,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4603,6 +4749,15 @@ class $GroupVisualNovelScenariosTable extends GroupVisualNovelScenarios
         ),
       );
     }
+    if (data.containsKey('initial_expression_sheet')) {
+      context.handle(
+        _initialExpressionSheetMeta,
+        initialExpressionSheet.isAcceptableOrUnknown(
+          data['initial_expression_sheet']!,
+          _initialExpressionSheetMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4635,6 +4790,10 @@ class $GroupVisualNovelScenariosTable extends GroupVisualNovelScenarios
         DriftSqlType.string,
         data['${effectivePrefix}background_img_path'],
       ),
+      initialExpressionSheet: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}initial_expression_sheet'],
+      )!,
     );
   }
 
@@ -4651,12 +4810,14 @@ class GroupVisualNovelScenariosCompanion
   final Value<String> content;
   final Value<String?> scenarioSummary;
   final Value<String?> backgroundImgPath;
+  final Value<int> initialExpressionSheet;
   const GroupVisualNovelScenariosCompanion({
     this.id = const Value.absent(),
     this.groupId = const Value.absent(),
     this.content = const Value.absent(),
     this.scenarioSummary = const Value.absent(),
     this.backgroundImgPath = const Value.absent(),
+    this.initialExpressionSheet = const Value.absent(),
   });
   GroupVisualNovelScenariosCompanion.insert({
     this.id = const Value.absent(),
@@ -4664,6 +4825,7 @@ class GroupVisualNovelScenariosCompanion
     required String content,
     this.scenarioSummary = const Value.absent(),
     this.backgroundImgPath = const Value.absent(),
+    this.initialExpressionSheet = const Value.absent(),
   }) : groupId = Value(groupId),
        content = Value(content);
   static Insertable<GroupVisualNovelScenarioModel> custom({
@@ -4672,6 +4834,7 @@ class GroupVisualNovelScenariosCompanion
     Expression<String>? content,
     Expression<String>? scenarioSummary,
     Expression<String>? backgroundImgPath,
+    Expression<int>? initialExpressionSheet,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4679,6 +4842,8 @@ class GroupVisualNovelScenariosCompanion
       if (content != null) 'content': content,
       if (scenarioSummary != null) 'scenario_summary': scenarioSummary,
       if (backgroundImgPath != null) 'background_img_path': backgroundImgPath,
+      if (initialExpressionSheet != null)
+        'initial_expression_sheet': initialExpressionSheet,
     });
   }
 
@@ -4688,6 +4853,7 @@ class GroupVisualNovelScenariosCompanion
     Value<String>? content,
     Value<String?>? scenarioSummary,
     Value<String?>? backgroundImgPath,
+    Value<int>? initialExpressionSheet,
   }) {
     return GroupVisualNovelScenariosCompanion(
       id: id ?? this.id,
@@ -4695,6 +4861,8 @@ class GroupVisualNovelScenariosCompanion
       content: content ?? this.content,
       scenarioSummary: scenarioSummary ?? this.scenarioSummary,
       backgroundImgPath: backgroundImgPath ?? this.backgroundImgPath,
+      initialExpressionSheet:
+          initialExpressionSheet ?? this.initialExpressionSheet,
     );
   }
 
@@ -4716,6 +4884,11 @@ class GroupVisualNovelScenariosCompanion
     if (backgroundImgPath.present) {
       map['background_img_path'] = Variable<String>(backgroundImgPath.value);
     }
+    if (initialExpressionSheet.present) {
+      map['initial_expression_sheet'] = Variable<int>(
+        initialExpressionSheet.value,
+      );
+    }
     return map;
   }
 
@@ -4726,7 +4899,8 @@ class GroupVisualNovelScenariosCompanion
           ..write('groupId: $groupId, ')
           ..write('content: $content, ')
           ..write('scenarioSummary: $scenarioSummary, ')
-          ..write('backgroundImgPath: $backgroundImgPath')
+          ..write('backgroundImgPath: $backgroundImgPath, ')
+          ..write('initialExpressionSheet: $initialExpressionSheet')
           ..write(')'))
         .toString();
   }
@@ -5388,7 +5562,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TagsTable tags = $TagsTable(this);
   late final $CharacterTagsTable characterTags = $CharacterTagsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
-  late final $ExpressionsTable expressions = $ExpressionsTable(this);
+  late final $CharacterExpressionsTable characterExpressions =
+      $CharacterExpressionsTable(this);
   late final $VnMessagesTable vnMessages = $VnMessagesTable(this);
   late final $GroupsTable groups = $GroupsTable(this);
   late final $GroupVisualNovelScenariosTable groupVisualNovelScenarios =
@@ -5431,9 +5606,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_defaultpersona_character',
     'CREATE INDEX idx_defaultpersona_character ON app_settings (default_persona_id)',
   );
-  late final Index idxExpressionScenario = Index(
-    'idx_expression_scenario',
-    'CREATE INDEX idx_expression_scenario ON expressions (vn_scenario_id)',
+  late final Index idxCharacterExpressionCharacter = Index(
+    'idx_character_expression_character',
+    'CREATE INDEX idx_character_expression_character ON character_expressions (character_id)',
+  );
+  late final Index idxCharacterExpressionSheet = Index(
+    'idx_character_expression_sheet',
+    'CREATE INDEX idx_character_expression_sheet ON character_expressions (character_id, sheet)',
   );
   late final Index idxVnMessageChat = Index(
     'idx_vn_message_chat',
@@ -5480,7 +5659,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tags,
     characterTags,
     appSettings,
-    expressions,
+    characterExpressions,
     vnMessages,
     groups,
     groupVisualNovelScenarios,
@@ -5494,7 +5673,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxChartagTag,
     idxChartagCharacter,
     idxDefaultpersonaCharacter,
-    idxExpressionScenario,
+    idxCharacterExpressionCharacter,
+    idxCharacterExpressionSheet,
     idxVnMessageChat,
     idxVnMessageSender,
     idxCharacter1Character,
@@ -5557,10 +5737,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
-        'visual_novel_scenarios',
+        'characters',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('expressions', kind: UpdateKind.delete)],
+      result: [TableUpdate('character_expressions', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -5728,6 +5908,31 @@ final class $$CharactersTableReferences
     ).filter((f) => f.defaultPersonaId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_appSettingsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$CharacterExpressionsTable, List<ExpressionModel>>
+  _characterExpressionsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.characterExpressions,
+        aliasName: $_aliasNameGenerator(
+          db.characters.id,
+          db.characterExpressions.characterId,
+        ),
+      );
+
+  $$CharacterExpressionsTableProcessedTableManager
+  get characterExpressionsRefs {
+    final manager = $$CharacterExpressionsTableTableManager(
+      $_db,
+      $_db.characterExpressions,
+    ).filter((f) => f.characterId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _characterExpressionsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -5930,6 +6135,31 @@ class $$CharactersTableFilterComposer
           }) => $$AppSettingsTableFilterComposer(
             $db: $db,
             $table: $db.appSettings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> characterExpressionsRefs(
+    Expression<bool> Function($$CharacterExpressionsTableFilterComposer f) f,
+  ) {
+    final $$CharacterExpressionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.characterExpressions,
+      getReferencedColumn: (t) => t.characterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharacterExpressionsTableFilterComposer(
+            $db: $db,
+            $table: $db.characterExpressions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6208,6 +6438,32 @@ class $$CharactersTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> characterExpressionsRefs<T extends Object>(
+    Expression<T> Function($$CharacterExpressionsTableAnnotationComposer a) f,
+  ) {
+    final $$CharacterExpressionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.characterExpressions,
+          getReferencedColumn: (t) => t.characterId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CharacterExpressionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.characterExpressions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> vnMessagesRefs<T extends Object>(
     Expression<T> Function($$VnMessagesTableAnnotationComposer a) f,
   ) {
@@ -6277,6 +6533,7 @@ class $$CharactersTableTableManager
             bool participantsRefs,
             bool characterTagsRefs,
             bool appSettingsRefs,
+            bool characterExpressionsRefs,
             bool vnMessagesRefs,
             bool groupExpressionsRefs,
           })
@@ -6358,6 +6615,7 @@ class $$CharactersTableTableManager
                 participantsRefs = false,
                 characterTagsRefs = false,
                 appSettingsRefs = false,
+                characterExpressionsRefs = false,
                 vnMessagesRefs = false,
                 groupExpressionsRefs = false,
               }) {
@@ -6368,6 +6626,7 @@ class $$CharactersTableTableManager
                     if (participantsRefs) db.participants,
                     if (characterTagsRefs) db.characterTags,
                     if (appSettingsRefs) db.appSettings,
+                    if (characterExpressionsRefs) db.characterExpressions,
                     if (vnMessagesRefs) db.vnMessages,
                     if (groupExpressionsRefs) db.groupExpressions,
                   ],
@@ -6458,6 +6717,27 @@ class $$CharactersTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (characterExpressionsRefs)
+                        await $_getPrefetchedData<
+                          Character,
+                          $CharactersTable,
+                          ExpressionModel
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CharactersTableReferences
+                              ._characterExpressionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CharactersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).characterExpressionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.characterId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                       if (vnMessagesRefs)
                         await $_getPrefetchedData<
                           Character,
@@ -6525,6 +6805,7 @@ typedef $$CharactersTableProcessedTableManager =
         bool participantsRefs,
         bool characterTagsRefs,
         bool appSettingsRefs,
+        bool characterExpressionsRefs,
         bool vnMessagesRefs,
         bool groupExpressionsRefs,
       })
@@ -6536,6 +6817,7 @@ typedef $$VisualNovelScenariosTableCreateCompanionBuilder =
       required String content,
       Value<String?> scenarioSummary,
       Value<String?> backgroundImgPath,
+      Value<int> startingExpressionSheet,
     });
 typedef $$VisualNovelScenariosTableUpdateCompanionBuilder =
     VisualNovelScenariosCompanion Function({
@@ -6544,6 +6826,7 @@ typedef $$VisualNovelScenariosTableUpdateCompanionBuilder =
       Value<String> content,
       Value<String?> scenarioSummary,
       Value<String?> backgroundImgPath,
+      Value<int> startingExpressionSheet,
     });
 
 final class $$VisualNovelScenariosTableReferences
@@ -6623,27 +6906,6 @@ final class $$VisualNovelScenariosTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
-
-  static MultiTypedResultKey<$ExpressionsTable, List<ExpressionModel>>
-  _expressionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.expressions,
-    aliasName: $_aliasNameGenerator(
-      db.visualNovelScenarios.id,
-      db.expressions.vnScenarioId,
-    ),
-  );
-
-  $$ExpressionsTableProcessedTableManager get expressionsRefs {
-    final manager = $$ExpressionsTableTableManager(
-      $_db,
-      $_db.expressions,
-    ).filter((f) => f.vnScenarioId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_expressionsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
 }
 
 class $$VisualNovelScenariosTableFilterComposer
@@ -6672,6 +6934,11 @@ class $$VisualNovelScenariosTableFilterComposer
 
   ColumnFilters<String> get backgroundImgPath => $composableBuilder(
     column: $table.backgroundImgPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startingExpressionSheet => $composableBuilder(
+    column: $table.startingExpressionSheet,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6747,31 +7014,6 @@ class $$VisualNovelScenariosTableFilterComposer
     );
     return f(composer);
   }
-
-  Expression<bool> expressionsRefs(
-    Expression<bool> Function($$ExpressionsTableFilterComposer f) f,
-  ) {
-    final $$ExpressionsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.expressions,
-      getReferencedColumn: (t) => t.vnScenarioId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ExpressionsTableFilterComposer(
-            $db: $db,
-            $table: $db.expressions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
 }
 
 class $$VisualNovelScenariosTableOrderingComposer
@@ -6800,6 +7042,11 @@ class $$VisualNovelScenariosTableOrderingComposer
 
   ColumnOrderings<String> get backgroundImgPath => $composableBuilder(
     column: $table.backgroundImgPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startingExpressionSheet => $composableBuilder(
+    column: $table.startingExpressionSheet,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -6849,6 +7096,11 @@ class $$VisualNovelScenariosTableAnnotationComposer
 
   GeneratedColumn<String> get backgroundImgPath => $composableBuilder(
     column: $table.backgroundImgPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get startingExpressionSheet => $composableBuilder(
+    column: $table.startingExpressionSheet,
     builder: (column) => column,
   );
 
@@ -6924,31 +7176,6 @@ class $$VisualNovelScenariosTableAnnotationComposer
     );
     return f(composer);
   }
-
-  Expression<T> expressionsRefs<T extends Object>(
-    Expression<T> Function($$ExpressionsTableAnnotationComposer a) f,
-  ) {
-    final $$ExpressionsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.expressions,
-      getReferencedColumn: (t) => t.vnScenarioId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ExpressionsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.expressions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
 }
 
 class $$VisualNovelScenariosTableTableManager
@@ -6968,7 +7195,6 @@ class $$VisualNovelScenariosTableTableManager
             bool characterId,
             bool chatsRefs,
             bool cgScenesRefs,
-            bool expressionsRefs,
           })
         > {
   $$VisualNovelScenariosTableTableManager(
@@ -6997,12 +7223,14 @@ class $$VisualNovelScenariosTableTableManager
                 Value<String> content = const Value.absent(),
                 Value<String?> scenarioSummary = const Value.absent(),
                 Value<String?> backgroundImgPath = const Value.absent(),
+                Value<int> startingExpressionSheet = const Value.absent(),
               }) => VisualNovelScenariosCompanion(
                 id: id,
                 characterId: characterId,
                 content: content,
                 scenarioSummary: scenarioSummary,
                 backgroundImgPath: backgroundImgPath,
+                startingExpressionSheet: startingExpressionSheet,
               ),
           createCompanionCallback:
               ({
@@ -7011,12 +7239,14 @@ class $$VisualNovelScenariosTableTableManager
                 required String content,
                 Value<String?> scenarioSummary = const Value.absent(),
                 Value<String?> backgroundImgPath = const Value.absent(),
+                Value<int> startingExpressionSheet = const Value.absent(),
               }) => VisualNovelScenariosCompanion.insert(
                 id: id,
                 characterId: characterId,
                 content: content,
                 scenarioSummary: scenarioSummary,
                 backgroundImgPath: backgroundImgPath,
+                startingExpressionSheet: startingExpressionSheet,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -7027,18 +7257,12 @@ class $$VisualNovelScenariosTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({
-                characterId = false,
-                chatsRefs = false,
-                cgScenesRefs = false,
-                expressionsRefs = false,
-              }) {
+              ({characterId = false, chatsRefs = false, cgScenesRefs = false}) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (chatsRefs) db.chats,
                     if (cgScenesRefs) db.cgScenes,
-                    if (expressionsRefs) db.expressions,
                   ],
                   addJoins:
                       <
@@ -7118,27 +7342,6 @@ class $$VisualNovelScenariosTableTableManager
                               ),
                           typedResults: items,
                         ),
-                      if (expressionsRefs)
-                        await $_getPrefetchedData<
-                          VisualNovelScenarioModel,
-                          $VisualNovelScenariosTable,
-                          ExpressionModel
-                        >(
-                          currentTable: table,
-                          referencedTable: $$VisualNovelScenariosTableReferences
-                              ._expressionsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$VisualNovelScenariosTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).expressionsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.vnScenarioId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
                     ];
                   },
                 );
@@ -7163,7 +7366,6 @@ typedef $$VisualNovelScenariosTableProcessedTableManager =
         bool characterId,
         bool chatsRefs,
         bool cgScenesRefs,
-        bool expressionsRefs,
       })
     >;
 typedef $$ChatsTableCreateCompanionBuilder =
@@ -7175,6 +7377,9 @@ typedef $$ChatsTableCreateCompanionBuilder =
       required int vnScenarioId,
       required DateTime createdAt,
       required DateTime lastMessage,
+      Value<int?> selectedExpressionSheet,
+      Value<int?> selectedGroupExpressionSheetCharacter1,
+      Value<int?> selectedGroupExpressionSheetCharacter2,
     });
 typedef $$ChatsTableUpdateCompanionBuilder =
     ChatsCompanion Function({
@@ -7185,6 +7390,9 @@ typedef $$ChatsTableUpdateCompanionBuilder =
       Value<int> vnScenarioId,
       Value<DateTime> createdAt,
       Value<DateTime> lastMessage,
+      Value<int?> selectedExpressionSheet,
+      Value<int?> selectedGroupExpressionSheetCharacter1,
+      Value<int?> selectedGroupExpressionSheetCharacter2,
     });
 
 final class $$ChatsTableReferences
@@ -7304,6 +7512,23 @@ class $$ChatsTableFilterComposer extends Composer<_$AppDatabase, $ChatsTable> {
     column: $table.lastMessage,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<int> get selectedExpressionSheet => $composableBuilder(
+    column: $table.selectedExpressionSheet,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get selectedGroupExpressionSheetCharacter1 =>
+      $composableBuilder(
+        column: $table.selectedGroupExpressionSheetCharacter1,
+        builder: (column) => ColumnFilters(column),
+      );
+
+  ColumnFilters<int> get selectedGroupExpressionSheetCharacter2 =>
+      $composableBuilder(
+        column: $table.selectedGroupExpressionSheetCharacter2,
+        builder: (column) => ColumnFilters(column),
+      );
 
   $$VisualNovelScenariosTableFilterComposer get vnScenarioId {
     final $$VisualNovelScenariosTableFilterComposer composer = $composerBuilder(
@@ -7443,6 +7668,23 @@ class $$ChatsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get selectedExpressionSheet => $composableBuilder(
+    column: $table.selectedExpressionSheet,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get selectedGroupExpressionSheetCharacter1 =>
+      $composableBuilder(
+        column: $table.selectedGroupExpressionSheetCharacter1,
+        builder: (column) => ColumnOrderings(column),
+      );
+
+  ColumnOrderings<int> get selectedGroupExpressionSheetCharacter2 =>
+      $composableBuilder(
+        column: $table.selectedGroupExpressionSheetCharacter2,
+        builder: (column) => ColumnOrderings(column),
+      );
+
   $$VisualNovelScenariosTableOrderingComposer get vnScenarioId {
     final $$VisualNovelScenariosTableOrderingComposer composer =
         $composerBuilder(
@@ -7496,6 +7738,23 @@ class $$ChatsTableAnnotationComposer
     column: $table.lastMessage,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get selectedExpressionSheet => $composableBuilder(
+    column: $table.selectedExpressionSheet,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get selectedGroupExpressionSheetCharacter1 =>
+      $composableBuilder(
+        column: $table.selectedGroupExpressionSheetCharacter1,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<int> get selectedGroupExpressionSheetCharacter2 =>
+      $composableBuilder(
+        column: $table.selectedGroupExpressionSheetCharacter2,
+        builder: (column) => column,
+      );
 
   $$VisualNovelScenariosTableAnnotationComposer get vnScenarioId {
     final $$VisualNovelScenariosTableAnnotationComposer composer =
@@ -7637,6 +7896,11 @@ class $$ChatsTableTableManager
                 Value<int> vnScenarioId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> lastMessage = const Value.absent(),
+                Value<int?> selectedExpressionSheet = const Value.absent(),
+                Value<int?> selectedGroupExpressionSheetCharacter1 =
+                    const Value.absent(),
+                Value<int?> selectedGroupExpressionSheetCharacter2 =
+                    const Value.absent(),
               }) => ChatsCompanion(
                 id: id,
                 name: name,
@@ -7645,6 +7909,11 @@ class $$ChatsTableTableManager
                 vnScenarioId: vnScenarioId,
                 createdAt: createdAt,
                 lastMessage: lastMessage,
+                selectedExpressionSheet: selectedExpressionSheet,
+                selectedGroupExpressionSheetCharacter1:
+                    selectedGroupExpressionSheetCharacter1,
+                selectedGroupExpressionSheetCharacter2:
+                    selectedGroupExpressionSheetCharacter2,
               ),
           createCompanionCallback:
               ({
@@ -7655,6 +7924,11 @@ class $$ChatsTableTableManager
                 required int vnScenarioId,
                 required DateTime createdAt,
                 required DateTime lastMessage,
+                Value<int?> selectedExpressionSheet = const Value.absent(),
+                Value<int?> selectedGroupExpressionSheetCharacter1 =
+                    const Value.absent(),
+                Value<int?> selectedGroupExpressionSheetCharacter2 =
+                    const Value.absent(),
               }) => ChatsCompanion.insert(
                 id: id,
                 name: name,
@@ -7663,6 +7937,11 @@ class $$ChatsTableTableManager
                 vnScenarioId: vnScenarioId,
                 createdAt: createdAt,
                 lastMessage: lastMessage,
+                selectedExpressionSheet: selectedExpressionSheet,
+                selectedGroupExpressionSheetCharacter1:
+                    selectedGroupExpressionSheetCharacter1,
+                selectedGroupExpressionSheetCharacter2:
+                    selectedGroupExpressionSheetCharacter2,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -9970,47 +10249,54 @@ typedef $$AppSettingsTableProcessedTableManager =
       AppSetting,
       PrefetchHooks Function({bool defaultPersonaId})
     >;
-typedef $$ExpressionsTableCreateCompanionBuilder =
-    ExpressionsCompanion Function({
+typedef $$CharacterExpressionsTableCreateCompanionBuilder =
+    CharacterExpressionsCompanion Function({
       Value<int> id,
+      required int characterId,
       required String name,
       required String meaning,
-      required int vnScenarioId,
-      Value<bool> nude,
       Value<int> sheet,
       required String expressionImgPath,
     });
-typedef $$ExpressionsTableUpdateCompanionBuilder =
-    ExpressionsCompanion Function({
+typedef $$CharacterExpressionsTableUpdateCompanionBuilder =
+    CharacterExpressionsCompanion Function({
       Value<int> id,
+      Value<int> characterId,
       Value<String> name,
       Value<String> meaning,
-      Value<int> vnScenarioId,
-      Value<bool> nude,
       Value<int> sheet,
       Value<String> expressionImgPath,
     });
 
-final class $$ExpressionsTableReferences
-    extends BaseReferences<_$AppDatabase, $ExpressionsTable, ExpressionModel> {
-  $$ExpressionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+final class $$CharacterExpressionsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $CharacterExpressionsTable,
+          ExpressionModel
+        > {
+  $$CharacterExpressionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
 
-  static $VisualNovelScenariosTable _vnScenarioIdTable(_$AppDatabase db) =>
-      db.visualNovelScenarios.createAlias(
+  static $CharactersTable _characterIdTable(_$AppDatabase db) =>
+      db.characters.createAlias(
         $_aliasNameGenerator(
-          db.expressions.vnScenarioId,
-          db.visualNovelScenarios.id,
+          db.characterExpressions.characterId,
+          db.characters.id,
         ),
       );
 
-  $$VisualNovelScenariosTableProcessedTableManager get vnScenarioId {
-    final $_column = $_itemColumn<int>('vn_scenario_id')!;
+  $$CharactersTableProcessedTableManager get characterId {
+    final $_column = $_itemColumn<int>('character_id')!;
 
-    final manager = $$VisualNovelScenariosTableTableManager(
+    final manager = $$CharactersTableTableManager(
       $_db,
-      $_db.visualNovelScenarios,
+      $_db.characters,
     ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_vnScenarioIdTable($_db));
+    final item = $_typedResult.readTableOrNull(_characterIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -10018,9 +10304,9 @@ final class $$ExpressionsTableReferences
   }
 }
 
-class $$ExpressionsTableFilterComposer
-    extends Composer<_$AppDatabase, $ExpressionsTable> {
-  $$ExpressionsTableFilterComposer({
+class $$CharacterExpressionsTableFilterComposer
+    extends Composer<_$AppDatabase, $CharacterExpressionsTable> {
+  $$CharacterExpressionsTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -10042,11 +10328,6 @@ class $$ExpressionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<bool> get nude => $composableBuilder(
-    column: $table.nude,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<int> get sheet => $composableBuilder(
     column: $table.sheet,
     builder: (column) => ColumnFilters(column),
@@ -10057,20 +10338,20 @@ class $$ExpressionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  $$VisualNovelScenariosTableFilterComposer get vnScenarioId {
-    final $$VisualNovelScenariosTableFilterComposer composer = $composerBuilder(
+  $$CharactersTableFilterComposer get characterId {
+    final $$CharactersTableFilterComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.vnScenarioId,
-      referencedTable: $db.visualNovelScenarios,
+      getCurrentColumn: (t) => t.characterId,
+      referencedTable: $db.characters,
       getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$VisualNovelScenariosTableFilterComposer(
+          }) => $$CharactersTableFilterComposer(
             $db: $db,
-            $table: $db.visualNovelScenarios,
+            $table: $db.characters,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -10081,9 +10362,9 @@ class $$ExpressionsTableFilterComposer
   }
 }
 
-class $$ExpressionsTableOrderingComposer
-    extends Composer<_$AppDatabase, $ExpressionsTable> {
-  $$ExpressionsTableOrderingComposer({
+class $$CharacterExpressionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CharacterExpressionsTable> {
+  $$CharacterExpressionsTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -10105,11 +10386,6 @@ class $$ExpressionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<bool> get nude => $composableBuilder(
-    column: $table.nude,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<int> get sheet => $composableBuilder(
     column: $table.sheet,
     builder: (column) => ColumnOrderings(column),
@@ -10120,34 +10396,33 @@ class $$ExpressionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  $$VisualNovelScenariosTableOrderingComposer get vnScenarioId {
-    final $$VisualNovelScenariosTableOrderingComposer composer =
-        $composerBuilder(
-          composer: this,
-          getCurrentColumn: (t) => t.vnScenarioId,
-          referencedTable: $db.visualNovelScenarios,
-          getReferencedColumn: (t) => t.id,
-          builder:
-              (
-                joinBuilder, {
-                $addJoinBuilderToRootComposer,
+  $$CharactersTableOrderingComposer get characterId {
+    final $$CharactersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableOrderingComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
                 $removeJoinBuilderFromRootComposer,
-              }) => $$VisualNovelScenariosTableOrderingComposer(
-                $db: $db,
-                $table: $db.visualNovelScenarios,
-                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-                joinBuilder: joinBuilder,
-                $removeJoinBuilderFromRootComposer:
-                    $removeJoinBuilderFromRootComposer,
-              ),
-        );
+          ),
+    );
     return composer;
   }
 }
 
-class $$ExpressionsTableAnnotationComposer
-    extends Composer<_$AppDatabase, $ExpressionsTable> {
-  $$ExpressionsTableAnnotationComposer({
+class $$CharacterExpressionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CharacterExpressionsTable> {
+  $$CharacterExpressionsTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -10163,9 +10438,6 @@ class $$ExpressionsTableAnnotationComposer
   GeneratedColumn<String> get meaning =>
       $composableBuilder(column: $table.meaning, builder: (column) => column);
 
-  GeneratedColumn<bool> get nude =>
-      $composableBuilder(column: $table.nude, builder: (column) => column);
-
   GeneratedColumn<int> get sheet =>
       $composableBuilder(column: $table.sheet, builder: (column) => column);
 
@@ -10174,90 +10446,93 @@ class $$ExpressionsTableAnnotationComposer
     builder: (column) => column,
   );
 
-  $$VisualNovelScenariosTableAnnotationComposer get vnScenarioId {
-    final $$VisualNovelScenariosTableAnnotationComposer composer =
-        $composerBuilder(
-          composer: this,
-          getCurrentColumn: (t) => t.vnScenarioId,
-          referencedTable: $db.visualNovelScenarios,
-          getReferencedColumn: (t) => t.id,
-          builder:
-              (
-                joinBuilder, {
-                $addJoinBuilderToRootComposer,
+  $$CharactersTableAnnotationComposer get characterId {
+    final $$CharactersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.characterId,
+      referencedTable: $db.characters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CharactersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.characters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
                 $removeJoinBuilderFromRootComposer,
-              }) => $$VisualNovelScenariosTableAnnotationComposer(
-                $db: $db,
-                $table: $db.visualNovelScenarios,
-                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-                joinBuilder: joinBuilder,
-                $removeJoinBuilderFromRootComposer:
-                    $removeJoinBuilderFromRootComposer,
-              ),
-        );
+          ),
+    );
     return composer;
   }
 }
 
-class $$ExpressionsTableTableManager
+class $$CharacterExpressionsTableTableManager
     extends
         RootTableManager<
           _$AppDatabase,
-          $ExpressionsTable,
+          $CharacterExpressionsTable,
           ExpressionModel,
-          $$ExpressionsTableFilterComposer,
-          $$ExpressionsTableOrderingComposer,
-          $$ExpressionsTableAnnotationComposer,
-          $$ExpressionsTableCreateCompanionBuilder,
-          $$ExpressionsTableUpdateCompanionBuilder,
-          (ExpressionModel, $$ExpressionsTableReferences),
+          $$CharacterExpressionsTableFilterComposer,
+          $$CharacterExpressionsTableOrderingComposer,
+          $$CharacterExpressionsTableAnnotationComposer,
+          $$CharacterExpressionsTableCreateCompanionBuilder,
+          $$CharacterExpressionsTableUpdateCompanionBuilder,
+          (ExpressionModel, $$CharacterExpressionsTableReferences),
           ExpressionModel,
-          PrefetchHooks Function({bool vnScenarioId})
+          PrefetchHooks Function({bool characterId})
         > {
-  $$ExpressionsTableTableManager(_$AppDatabase db, $ExpressionsTable table)
-    : super(
+  $$CharacterExpressionsTableTableManager(
+    _$AppDatabase db,
+    $CharacterExpressionsTable table,
+  ) : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$ExpressionsTableFilterComposer($db: db, $table: table),
+              $$CharacterExpressionsTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$ExpressionsTableOrderingComposer($db: db, $table: table),
+              $$CharacterExpressionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
           createComputedFieldComposer: () =>
-              $$ExpressionsTableAnnotationComposer($db: db, $table: table),
+              $$CharacterExpressionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<int> characterId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> meaning = const Value.absent(),
-                Value<int> vnScenarioId = const Value.absent(),
-                Value<bool> nude = const Value.absent(),
                 Value<int> sheet = const Value.absent(),
                 Value<String> expressionImgPath = const Value.absent(),
-              }) => ExpressionsCompanion(
+              }) => CharacterExpressionsCompanion(
                 id: id,
+                characterId: characterId,
                 name: name,
                 meaning: meaning,
-                vnScenarioId: vnScenarioId,
-                nude: nude,
                 sheet: sheet,
                 expressionImgPath: expressionImgPath,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                required int characterId,
                 required String name,
                 required String meaning,
-                required int vnScenarioId,
-                Value<bool> nude = const Value.absent(),
                 Value<int> sheet = const Value.absent(),
                 required String expressionImgPath,
-              }) => ExpressionsCompanion.insert(
+              }) => CharacterExpressionsCompanion.insert(
                 id: id,
+                characterId: characterId,
                 name: name,
                 meaning: meaning,
-                vnScenarioId: vnScenarioId,
-                nude: nude,
                 sheet: sheet,
                 expressionImgPath: expressionImgPath,
               ),
@@ -10265,11 +10540,11 @@ class $$ExpressionsTableTableManager
               .map(
                 (e) => (
                   e.readTable(table),
-                  $$ExpressionsTableReferences(db, table, e),
+                  $$CharacterExpressionsTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({vnScenarioId = false}) {
+          prefetchHooksCallback: ({characterId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -10289,16 +10564,18 @@ class $$ExpressionsTableTableManager
                       dynamic
                     >
                   >(state) {
-                    if (vnScenarioId) {
+                    if (characterId) {
                       state =
                           state.withJoin(
                                 currentTable: table,
-                                currentColumn: table.vnScenarioId,
-                                referencedTable: $$ExpressionsTableReferences
-                                    ._vnScenarioIdTable(db),
-                                referencedColumn: $$ExpressionsTableReferences
-                                    ._vnScenarioIdTable(db)
-                                    .id,
+                                currentColumn: table.characterId,
+                                referencedTable:
+                                    $$CharacterExpressionsTableReferences
+                                        ._characterIdTable(db),
+                                referencedColumn:
+                                    $$CharacterExpressionsTableReferences
+                                        ._characterIdTable(db)
+                                        .id,
                               )
                               as T;
                     }
@@ -10314,19 +10591,19 @@ class $$ExpressionsTableTableManager
       );
 }
 
-typedef $$ExpressionsTableProcessedTableManager =
+typedef $$CharacterExpressionsTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $ExpressionsTable,
+      $CharacterExpressionsTable,
       ExpressionModel,
-      $$ExpressionsTableFilterComposer,
-      $$ExpressionsTableOrderingComposer,
-      $$ExpressionsTableAnnotationComposer,
-      $$ExpressionsTableCreateCompanionBuilder,
-      $$ExpressionsTableUpdateCompanionBuilder,
-      (ExpressionModel, $$ExpressionsTableReferences),
+      $$CharacterExpressionsTableFilterComposer,
+      $$CharacterExpressionsTableOrderingComposer,
+      $$CharacterExpressionsTableAnnotationComposer,
+      $$CharacterExpressionsTableCreateCompanionBuilder,
+      $$CharacterExpressionsTableUpdateCompanionBuilder,
+      (ExpressionModel, $$CharacterExpressionsTableReferences),
       ExpressionModel,
-      PrefetchHooks Function({bool vnScenarioId})
+      PrefetchHooks Function({bool characterId})
     >;
 typedef $$VnMessagesTableCreateCompanionBuilder =
     VnMessagesCompanion Function({
@@ -11275,6 +11552,7 @@ typedef $$GroupVisualNovelScenariosTableCreateCompanionBuilder =
       required String content,
       Value<String?> scenarioSummary,
       Value<String?> backgroundImgPath,
+      Value<int> initialExpressionSheet,
     });
 typedef $$GroupVisualNovelScenariosTableUpdateCompanionBuilder =
     GroupVisualNovelScenariosCompanion Function({
@@ -11283,6 +11561,7 @@ typedef $$GroupVisualNovelScenariosTableUpdateCompanionBuilder =
       Value<String> content,
       Value<String?> scenarioSummary,
       Value<String?> backgroundImgPath,
+      Value<int> initialExpressionSheet,
     });
 
 final class $$GroupVisualNovelScenariosTableReferences
@@ -11369,6 +11648,11 @@ class $$GroupVisualNovelScenariosTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get initialExpressionSheet => $composableBuilder(
+    column: $table.initialExpressionSheet,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$GroupsTableFilterComposer get groupId {
     final $$GroupsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -11447,6 +11731,11 @@ class $$GroupVisualNovelScenariosTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get initialExpressionSheet => $composableBuilder(
+    column: $table.initialExpressionSheet,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$GroupsTableOrderingComposer get groupId {
     final $$GroupsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -11493,6 +11782,11 @@ class $$GroupVisualNovelScenariosTableAnnotationComposer
 
   GeneratedColumn<String> get backgroundImgPath => $composableBuilder(
     column: $table.backgroundImgPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get initialExpressionSheet => $composableBuilder(
+    column: $table.initialExpressionSheet,
     builder: (column) => column,
   );
 
@@ -11592,12 +11886,14 @@ class $$GroupVisualNovelScenariosTableTableManager
                 Value<String> content = const Value.absent(),
                 Value<String?> scenarioSummary = const Value.absent(),
                 Value<String?> backgroundImgPath = const Value.absent(),
+                Value<int> initialExpressionSheet = const Value.absent(),
               }) => GroupVisualNovelScenariosCompanion(
                 id: id,
                 groupId: groupId,
                 content: content,
                 scenarioSummary: scenarioSummary,
                 backgroundImgPath: backgroundImgPath,
+                initialExpressionSheet: initialExpressionSheet,
               ),
           createCompanionCallback:
               ({
@@ -11606,12 +11902,14 @@ class $$GroupVisualNovelScenariosTableTableManager
                 required String content,
                 Value<String?> scenarioSummary = const Value.absent(),
                 Value<String?> backgroundImgPath = const Value.absent(),
+                Value<int> initialExpressionSheet = const Value.absent(),
               }) => GroupVisualNovelScenariosCompanion.insert(
                 id: id,
                 groupId: groupId,
                 content: content,
                 scenarioSummary: scenarioSummary,
                 backgroundImgPath: backgroundImgPath,
+                initialExpressionSheet: initialExpressionSheet,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -12552,8 +12850,8 @@ class $AppDatabaseManager {
       $$CharacterTagsTableTableManager(_db, _db.characterTags);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
-  $$ExpressionsTableTableManager get expressions =>
-      $$ExpressionsTableTableManager(_db, _db.expressions);
+  $$CharacterExpressionsTableTableManager get characterExpressions =>
+      $$CharacterExpressionsTableTableManager(_db, _db.characterExpressions);
   $$VnMessagesTableTableManager get vnMessages =>
       $$VnMessagesTableTableManager(_db, _db.vnMessages);
   $$GroupsTableTableManager get groups =>

@@ -2,7 +2,6 @@ import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/database/database.dart';
 import 'package:chatia_proj/models/character.dart';
 import 'package:chatia_proj/models/character_tag.dart';
-import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/models/persona_list.dart';
 import 'package:chatia_proj/models/tag.dart';
 import 'package:chatia_proj/models/visual_novel_greeting.dart';
@@ -111,8 +110,8 @@ class CharacterRepository {
     }));
   }
 
-  /// Get all characters with expressions on their visualNovelScenario
-  Future<List<Character>> getCharactersWithExpressions() async{
+  /// Get all characters that have at least one expression sheet.
+  Future<List<Character>> getCharactersWithExpressions() async {
     final characters = await listAllCharacters();
     final sortedCharacters = characters.toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -126,30 +125,10 @@ class CharacterRepository {
         continue;
       }
 
-      final visualNovelScenarios = await greetingRepository
-          .getAllVisualNovelGreetingsFromCharacter(characterId);
-      final scenariosWithExpressions = <VisualNovelScenarioModel>[];
-
-      for (final scenario in visualNovelScenarios) {
-        final expressions = scenario.id == null
-            ? <ExpressionModel>[]
-            : await greetingRepository.getExpressions(scenario.id!);
-
-        if (expressions.isNotEmpty) {
-          scenariosWithExpressions.add(
-            VisualNovelScenarioModel(
-              id: scenario.id,
-              characterId: scenario.characterId,
-              content: scenario.content,
-              scenarioSummary: scenario.scenarioSummary,
-              backgroundImgPath: scenario.backgroundImgPath,
-              expressions: expressions,
-            ),
-          );
-        }
-      }
-
-      if (scenariosWithExpressions.isNotEmpty) {
+      final expressions = await greetingRepository.getCharacterExpressions(
+        characterId,
+      );
+      if (expressions.isNotEmpty) {
         filteredCharacters.add(
           Character(
             id: character.id,
@@ -159,7 +138,7 @@ class CharacterRepository {
             photoPath: character.photoPath,
             bannerPath: character.bannerPath,
             exampleDialogue: character.exampleDialogue,
-            visualNovelScenarios: scenariosWithExpressions,
+            expressions: expressions,
           ),
         );
       }
@@ -167,8 +146,6 @@ class CharacterRepository {
 
     return filteredCharacters;
   }
-
-  
 
   /// Update a character
   Future<void> updateCharacter(Character character) async{
@@ -189,6 +166,8 @@ class CharacterRepository {
     for(var vnscenario in vnscenarios){
       await locator<AlternateGreetingsRepository>().deleteVisualNovelGreeting(vnscenario.id!);
     }
+    //delete the character-owned expression images too
+    await locator<AlternateGreetingsRepository>().deleteAllCharacterExpressions(characterId);
     //then delete the character
     return (db.delete(db.characters)
     ..where((c) => c.id.equals(characterId))).go();

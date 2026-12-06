@@ -24,11 +24,30 @@ class _EditVnGreetingPageState extends State<EditVnGreetingPage> {
   late Future<VisualNovelScenarioModel?> futureGreeting;
   bool isDataLoaded = false;
   VisualNovelScenarioModel? vnGreeting;
+  List<int> _availableSheets = const [];
+  int _startingSheet = 1;
 
   @override
   void initState() {
-    futureGreeting = locator<AlternateGreetingsRepository>().getVisualNovelGreeting(widget.greetingId);
     super.initState();
+    futureGreeting = locator<AlternateGreetingsRepository>().getVisualNovelGreeting(widget.greetingId);
+    _loadSheetOptions();
+  }
+
+  Future<void> _loadSheetOptions() async {
+    final List<int> sheets = await locator<AlternateGreetingsRepository>()
+        .getCharacterExpressionSheets(widget.characterId);
+    if (!mounted) return;
+    setState(() {
+      _availableSheets = sheets;
+    });
+  }
+
+  List<int> get _sheetOptions {
+    final Set<int> values = <int>{..._availableSheets, _startingSheet};
+    if (values.isEmpty) values.add(1);
+    final List<int> sorted = values.toList()..sort();
+    return sorted;
   }
 
   @override
@@ -44,6 +63,7 @@ class _EditVnGreetingPageState extends State<EditVnGreetingPage> {
   void loadData(VisualNovelScenarioModel vnGreeting){
     String jsonString = vnGreeting.content;
     summaryController.text = vnGreeting.scenarioSummary ?? "";
+    _startingSheet = vnGreeting.startingExpressionSheet;
     // 2. Transforma a string em um Map do Dart
     try{
       Map<String, dynamic> decodedJson = jsonDecode(jsonString);
@@ -109,6 +129,33 @@ class _EditVnGreetingPageState extends State<EditVnGreetingPage> {
                             decoration: const InputDecoration(
                               border: OutlineInputBorder(),
                               hint: Text("Give a title or synopsis of the visual novel in a short sentence."),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text("Starting Expression Sheet", style: TextStyle(fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 8),
+                          InputDecorator(
+                            decoration: const InputDecoration(
+                              border: OutlineInputBorder(),
+                              helperText: "The chat will start with this expression sheet. You can change it later in the chat drawer.",
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<int>(
+                                value: _startingSheet,
+                                isExpanded: true,
+                                items: _sheetOptions.map((int sheet) {
+                                  return DropdownMenuItem<int>(
+                                    value: sheet,
+                                    child: Text('Expression Sheet $sheet'),
+                                  );
+                                }).toList(),
+                                onChanged: (int? value) {
+                                  if (value == null) return;
+                                  setState(() {
+                                    _startingSheet = value;
+                                  });
+                                },
+                              ),
                             ),
                           ),
                         ],
@@ -211,6 +258,7 @@ class _EditVnGreetingPageState extends State<EditVnGreetingPage> {
         content: jsonString,
         scenarioSummary: summaryController.text,
         backgroundImgPath: vnGreeting?.backgroundImgPath,
+        startingExpressionSheet: _startingSheet,
       );
       //salva no banco
       await locator<AlternateGreetingsRepository>().updateVisualNovel(updatedVnGreeting);

@@ -422,18 +422,19 @@ class _CharactersPageState extends State<CharactersPage>
 
       print(jsonString); // Agora você tem o texto exato do JSON
 
+      final List<int> importedSheets = expressionArchives.keys.toList()..sort();
       final vnGreeting = VisualNovelScenarioModel(
         characterId: characterId,
         content: jsonString,
         scenarioSummary: "Greeting #1",
         backgroundImgPath: bannerPathFinal,
+        startingExpressionSheet: importedSheets.isEmpty ? 1 : importedSheets.first,
       );
       //salva no banco
-      final int vnScenarioId = await locator<AlternateGreetingsRepository>().saveVisualNovelGreeting(vnGreeting);
+      await locator<AlternateGreetingsRepository>().saveVisualNovelGreeting(vnGreeting);
 
-      // Importa todas as expression sheets presentes no pacote. As sheets são
-      // opcionais, então pacotes antigos (expressions.zip / expressions +18.zip)
-      // e novos (expressions sheet 3.zip ... 10) funcionam do mesmo jeito.
+      // As express?es agora pertencem ao personagem. Pacotes antigos
+      // (expressions.zip / expressions +18.zip) continuam sendo sheet 1 e 2.
       final List<MapEntry<int, ArchiveFile>> sheetEntries =
           expressionArchives.entries.toList()
             ..sort((a, b) => a.key.compareTo(b.key));
@@ -445,14 +446,14 @@ class _CharactersPageState extends State<CharactersPage>
         );
         final List<ExpressionModel> expressions = await buildExpressionModels(
           files: files,
-          vnScenarioId: vnScenarioId,
+          characterId: characterId,
           sheet: entry.key,
         );
         if (expressions.isEmpty) {
           continue;
         }
         await locator<AlternateGreetingsRepository>()
-            .updateVnExpressionsSimple(vnScenarioId, expressions, entry.key);
+            .updateCharacterExpressionSheet(characterId, expressions, entry.key);
       }
       SnackbarService.showSnackbar("Character Imported");
     }

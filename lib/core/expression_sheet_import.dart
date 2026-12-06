@@ -61,7 +61,7 @@ Future<String> saveExpressionImageFile(
 /// Converts the extracted files of one sheet into database models.
 Future<List<ExpressionModel>> buildExpressionModels({
   required List<File?> files,
-  required int vnScenarioId,
+  required int characterId,
   required int sheet,
 }) async {
   final List<ExpressionModel> expressions = <ExpressionModel>[];
@@ -80,7 +80,7 @@ Future<List<ExpressionModel>> buildExpressionModels({
       ExpressionModel(
         name: kExpressionNames[i],
         meaning: kExpressionMeanings[i],
-        vnScenarioId: vnScenarioId,
+        characterId: characterId,
         expressionImgPath: imagePath,
         sheet: sheet,
       ),
