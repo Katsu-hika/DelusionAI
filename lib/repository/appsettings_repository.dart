@@ -256,6 +256,21 @@ class AppsettingsRepository {
       );
   }
 
+  /// Saves only the chat text style (base/quote/asterisk colors and font
+  /// size), leaving the other chat style columns (shield, names) untouched.
+  Future<void> saveChatTextStyle(Color? baseTextColor, Color? quoteTextColor, Color? asteriskTextColor, double? fontSize) async{
+    await (db.update(db.appSettings)
+      ..where((t) => t.id.equals(1)))
+      .write(
+        AppSettingsCompanion(
+          chatBaseTextColor: Value(baseTextColor),
+          chatQuoteTextColor: Value(quoteTextColor),
+          chatAsteriskTextColor: Value(asteriskTextColor),
+          chatFontSize: Value(fontSize),
+        ),
+      );
+  }
+
   Future<void> toggleDarkmode(bool toggle) async{
     await (db.update(db.appSettings)
       ..where((t) => t.id.equals(1)))

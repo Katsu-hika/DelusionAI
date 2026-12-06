@@ -119,6 +119,35 @@ class _PersonaTile extends StatefulWidget {
 class _PersonaTileState extends State<_PersonaTile> {
   bool _isExpanded = false;
 
+  Future<void> _confirmDelete() async {
+    final shouldRemove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Confirm delete"),
+        content: Text(
+          'Removing the persona ${widget.character.name} will automatically delete all conversations linked to it. Do you really want to remove ${widget.character.name}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldRemove == true) {
+      widget.onDelete(widget.character);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -162,7 +191,7 @@ class _PersonaTileState extends State<_PersonaTile> {
                         onPressed: () async { 
                           widget.isDefault 
                             ? SnackbarService.showSnackbar("You can't remove this profile while it's default.") 
-                            : widget.onDelete(widget.character);
+                            : _confirmDelete();
                         },
                         child: const Text("Delete", style: TextStyle(color: Colors.red)),
                       )

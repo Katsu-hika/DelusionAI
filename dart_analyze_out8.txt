@@ -1,0 +1,18 @@
+Analyzing chat_style_editor.dart, appsettings_repository.dart, vn_chatbox.dart, vn_group_chatbox.dart, vn_chat.dart, vn_group_chat.dart...
+
+warning - lib\vn_chat.dart:11:8 - Unused import: 'package:chatia_proj/materials/custom_text_button.dart'. Try removing the import directive. - unused_import
+   info - lib\materials\vn_chatbox.dart:60:9 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_chatbox.dart:211:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_chatbox.dart:238:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_chatbox.dart:239:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_group_chatbox.dart:59:9 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_group_chatbox.dart:200:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_group_chatbox.dart:234:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\materials\vn_group_chatbox.dart:235:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_chat.dart:510:13 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_chat.dart:518:13 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_chat.dart:524:13 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_chat.dart:720:17 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_group_chat.dart:801:17 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+
+14 issues found.

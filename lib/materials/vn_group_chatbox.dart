@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chatia_proj/materials/chat_style_editor.dart';
 import 'package:chatia_proj/materials/streaming_markup_parser.dart';
 import 'package:chatia_proj/vn_group_chat.dart';
 import 'package:flutter/material.dart';
@@ -122,12 +123,14 @@ class VnGroupChatBox extends StatefulWidget {
   final VnGroupChatBoxController controller;
   final Widget? Function()? onStreaming;
   final Widget? Function()? onFinishStreaming;
+  final CustomTextStyle? customStyle;
 
   const VnGroupChatBox({
     super.key, 
     required this.controller,
     this.onStreaming,
     this.onFinishStreaming,
+    this.customStyle,
   });
 
   @override
@@ -205,10 +208,19 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
     const horizontalPadding = 20;
     final double availableWidth = screenSize.width * 0.95 - horizontalPadding;
 
+    //Resolve o estilo do texto do chat: valores vindos do banco (podem ser
+    //null) caem para as cores/tamanho padrão da caixa de diálogo.
+    final CustomTextStyle? providedStyle = widget.customStyle;
+    final Color baseTextColor = providedStyle?.baseTextColor ?? kDefaultChatBaseTextColor;
+    final Color quoteTextColor = providedStyle?.quotedTextColor ?? kDefaultChatQuoteTextColor;
+    final Color asteriskTextColor = providedStyle?.asteriskTextColor ?? kDefaultChatAsteriskTextColor;
+    final double fontSize = providedStyle?.fontSize ?? kDefaultChatFontSize;
+    final TextStyle textStyle = TextStyle(height: 1.4, fontSize: fontSize);
+
     //1. Calcula o total de linhas com a string COMPLETA
     final int totalLines = _calculateLines(
       controller._currentFullText, 
-      const TextStyle(height: 1.4, fontSize: 16), 
+      textStyle,
       availableWidth
     );
 
@@ -297,15 +309,12 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
                               //inicia a sentença na primeira vez
                               return StreamingMarkdownText(
                                 text: sentence,
-                                customStyle: const CustomTextStyle(
-                                  baseTextColor: Color.fromARGB(255, 255, 255, 255),
-                                  quotedTextColor: Color.fromARGB(255, 53, 164, 255),
-                                  asteriskTextColor: Color.fromARGB(255, 180, 180, 180),
+                                customStyle: CustomTextStyle(
+                                  baseTextColor: baseTextColor,
+                                  quotedTextColor: quoteTextColor,
+                                  asteriskTextColor: asteriskTextColor,
                                 ),
-                                style: const TextStyle(
-                                  height: 1.4, // Melhora o espaçamento das linhas
-                                  fontSize: 16,
-                                ),
+                                style: textStyle,
                               );
                             }
                           ),

@@ -7,8 +7,10 @@ import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/database/database.dart' show AppSetting;
 import 'package:chatia_proj/materials/animated_icon.dart';
 import 'package:chatia_proj/materials/chat_log.dart';
+import 'package:chatia_proj/materials/chat_style_editor.dart';
 import 'package:chatia_proj/materials/custom_text_button.dart';
 import 'package:chatia_proj/materials/error_page.dart';
+import 'package:chatia_proj/materials/streaming_markup_parser.dart';
 import 'package:chatia_proj/materials/future_icon_button.dart';
 import 'package:chatia_proj/materials/vn_character_sprite.dart';
 import 'package:chatia_proj/materials/vn_chatbox.dart';
@@ -18,6 +20,8 @@ import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/models/vn_chat_state.dart';
 import 'package:chatia_proj/models/vn_chatlog.dart';
 import 'package:chatia_proj/models/vn_message.dart';
+import 'package:chatia_proj/repository/appsettings_repository.dart';
+import 'package:chatia_proj/repository/character_repository.dart';
 import 'package:chatia_proj/repository/chat_repository.dart';
 import 'package:chatia_proj/repository/message_repository.dart';
 import 'package:dart_openai/dart_openai.dart';
@@ -89,6 +93,13 @@ class _VnChatPageState extends State<VnChatPage> {
   //Accumulated vertical drag distance, used to reliably detect the drag
   //direction (works for both slow drags and quick flicks).
   double _verticalDragDelta = 0;
+
+  //Key of the chat Scaffold, used to open the drawer menu.
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  //Chat text style (base/quote/asterisk colors + font size) loaded from the
+  //database. Null values fall back to the default VN chat style.
+  CustomTextStyle? _chatStyle;
 
   //bool to control thinking mode
   bool enableThinking = true; 
@@ -490,6 +501,12 @@ EXAMPLE JSON OUTPUT:
             character = chatlog.characters.firstWhere((char) => char.isPersona == false);
             expressions = vnChatState!.expressions ?? [];
             backgroundImgPath = vnChatState!.backgroundImgPath;
+            _chatStyle = CustomTextStyle(
+              baseTextColor: appSettings.chatBaseTextColor,
+              quotedTextColor: appSettings.chatQuoteTextColor,
+              asteriskTextColor: appSettings.chatAsteriskTextColor,
+              fontSize: appSettings.chatFontSize,
+            );
             print("passou aqui");
           //popula a openaichatlog e o _vnChatLog com as mensagens do BD
           }
@@ -523,6 +540,158 @@ EXAMPLE JSON OUTPUT:
   }
 
 
+  /// Opens an overlay listing all personas and lets the user pick one to serve
+  /// as their persona in this chat. The Participants table is updated.
+  Future<void> _changePersona() async {
+    try{
+      final List<Character> personas = await locator<CharacterRepository>().listAllPersonas();
+      if(!mounted) return;
+      if(personas.isEmpty){
+        SnackbarService.showSnackbar("No personas available. Create one in Settings > Personas first.");
+        return;
+      }
+
+      final Character? selected = await showDialog<Character>(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: const Text('Select Persona'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: personas.length,
+                itemBuilder: (context, index) {
+                  final Character persona = personas[index];
+                  final bool isCurrent = persona.id == userPersona.id;
+                  return ListTile(
+                    leading: isCurrent
+                      ? const Icon(Icons.check_circle)
+                      : const Icon(Icons.person_outline),
+                    title: Text(persona.name),
+                    subtitle: Text(persona.description ?? ''),
+                    onTap: () => Navigator.pop(context, persona),
+                  );
+                },
+              ),
+            ),
+          );
+        },
+      );
+
+      if(selected != null && selected.id != null && selected.id != userPersona.id){
+        await locator<ChatRepository>().changeChatPersona(widget.chatId, selected.id!);
+        if(!mounted) return;
+        setState(() {
+          userPersona = selected;
+        });
+        SnackbarService.showSnackbar("Persona changed to ${selected.name}");
+      }
+    }
+    catch(e){
+      SnackbarService.showSnackbar("Failed to change the persona: $e");
+    }
+  }
+
+  /// Opens the chat text style editor. When the user saves, the new colors and
+  /// font size are persisted and immediately applied to the chat.
+  Future<void> _openChatStyleEditor() async {
+    final CustomTextStyle currentStyle = _chatStyle ?? const CustomTextStyle(
+      baseTextColor: kDefaultChatBaseTextColor,
+      quotedTextColor: kDefaultChatQuoteTextColor,
+      asteriskTextColor: kDefaultChatAsteriskTextColor,
+      fontSize: kDefaultChatFontSize,
+    );
+
+    final CustomTextStyle? result = await showChatStyleEditor(
+      context,
+      initialStyle: currentStyle,
+    );
+    if(result != null){
+      await locator<AppsettingsRepository>().saveChatTextStyle(
+        result.baseTextColor,
+        result.quotedTextColor,
+        result.asteriskTextColor,
+        result.fontSize,
+      );
+      if(!mounted) return;
+      setState(() {
+        _chatStyle = result;
+      });
+      SnackbarService.showSnackbar("Chat text style updated.");
+    }
+  }
+
+  /// Drawer menu with the chat options. The nude and thinking mode options
+  /// are checkboxes: nude is unchecked by default, thinking mode checked.
+  Widget _buildDrawer(){
+    return Drawer(
+      backgroundColor: const Color.fromARGB(180, 0, 0, 0),
+      child: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.article_outlined, color: Colors.white),
+              title: const Text('Open Log', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context); //fecha o drawer
+                openLog();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_outline, color: Colors.white),
+              title: const Text('Change Persona', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context); //fecha o drawer
+                _changePersona();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.palette_outlined, color: Colors.white),
+              title: const Text('Chat Text Style', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context); //fecha o drawer
+                _openChatStyleEditor();
+              },
+            ),
+            const Divider(),
+            ValueListenableBuilder<ExpressionSettings>(
+              valueListenable: enableExpressions,
+              builder: (context, value, _) {
+                return CheckboxListTile(
+                  value: value.nude,
+                  title: const Text('Nude', style: TextStyle(color: Colors.white)),
+                  secondary: const Icon(Icons.visibility_outlined, color: Colors.white),
+                  onChanged: (checked) {
+                    if(!vnSentencesDisplay.vnSentences.first.isPersona){
+                      enableExpressions.value = enableExpressions.value.copyWith(nude: checked ?? false);
+                    }
+                    else{
+                      SnackbarService.showSnackbar("Wait for the character to finish replying before toggling nude.");
+                    }
+                  },
+                );
+              },
+            ),
+            const Divider(),
+            CheckboxListTile(
+              value: enableThinking,
+              title: const Text('Thinking Mode', style: TextStyle(color: Colors.white)),
+              secondary: const Icon(Icons.psychology_outlined, color: Colors.white,),
+              onChanged: (checked) {
+                setState(() {
+                  enableThinking = checked ?? true;
+                });
+                SnackbarService.showSnackbar(enableThinking ? "Thinking mode enabled" : "Thinking mode disabled");
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget buildVnChatPage(){
     return GestureDetector(
       onTap: () {
@@ -538,6 +707,8 @@ EXAMPLE JSON OUTPUT:
       // Garante que o GestureDetector capture toques na área vazia da tela
       behavior: HitTestBehavior.translucent,
       child: Scaffold(
+        key: _scaffoldKey,
+        drawer: _buildDrawer(),
         appBar: AppBar(
           leading: IconButton(
             onPressed: () => locator<GoRouter>().pop(), 
@@ -584,38 +755,10 @@ EXAMPLE JSON OUTPUT:
               icon: const VnIconBackdrop(icon: Icons.fast_rewind, size: 30, iconSize: 18),
             ),
 
-            PopupMenuButton<String>(
-              position: PopupMenuPosition.under,
-              icon: const VnIconBackdrop(icon: Icons.more_horiz),
-              itemBuilder: (BuildContext context) => [
-                const PopupMenuItem<String>(
-                  value: 'open log',
-                  child: Text("Open Log"),
-                ),
-                const PopupMenuItem<String>(
-                  value: 'toggle nude',
-                  child: Text("Toggle Nude"),
-                ),
-                PopupMenuItem<String>(
-                  //TODO save it on generation settings
-                  value: 'toggle thinking',
-                  child: Text(enableThinking == true ? "Disable thinking mode (BETA)" : "Enable Thinking Mode (BETA)"),
-                )
-              ],
-              onSelected: (String value) async{
-                if(value == 'open log') {
-                  await openLog();
-                }
-                if(value == 'toggle nude'){
-                  if(!vnSentencesDisplay.vnSentences.first.isPersona){
-                    enableExpressions.value = enableExpressions.value.copyWith(nude: !enableExpressions.value.nude);
-                  }
-                }
-                if(value == "toggle thinking"){
-                  enableThinking = !enableThinking;
-                  SnackbarService.showSnackbar(enableThinking ? "Thinking mode enabled" : "Thinking mode disabled");
-                }
-              },
+            //Botão que abre o menu (drawer) com as opções do chat.
+            IconButton(
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              icon: const VnIconBackdrop(icon: Icons.menu),
             ),
 
             const SizedBox(width: 10,),
@@ -674,6 +817,7 @@ EXAMPLE JSON OUTPUT:
                   offset: _isDialogBoxVisible ? Offset.zero : const Offset(0, 1),
                   child: VnChatBox(
                     controller: vnChatBoxController,
+                    customStyle: _chatStyle,
                     onFinishStreaming: () {
                       //se for a vez do personagem
                       if(vnChatBoxController.charName == character.name){
@@ -742,6 +886,7 @@ EXAMPLE JSON OUTPUT:
         vnSpriteController.setVnExpressions(vnSentencesDisplay.vnSentences);
         vnChatBoxController.setVnSentences(vnSentencesDisplay.vnSentences);
         botResponseReady.value = false;
+        _isReplySheetOpen = false;
 
         //cria o openaimessagemodel do usuario para enviar para a IA
         final openAIUserResponse = OpenAIChatCompletionChoiceMessageModel(
@@ -754,13 +899,13 @@ EXAMPLE JSON OUTPUT:
         _openAIChatLog.add(openAIUserResponse);
         //espera a resposta da ia
         var openAIBotResponse = await sendAndWaitReply(appSettings, character);
+        print("AI response = ${openAIBotResponse.choices[0].message.content?.first.text}");
         if(openAIBotResponse.choices[0].message.content?.first.text != null){
           //formatar a mensagem da IA para sentences e salvar no formatted chat log
           _vnBotReply = createVNSentencesFromOpenAIMessage(character, openAIBotResponse); //possivel pau
           _vnChatLog.addAll(_vnBotReply!.vnSentences);
           //salvar a mensagem da IA no openaichatlog
           _openAIChatLog.add(openAIBotResponse.choices[0].message);
-
           //salvar a mensagem do usuario e da IA no banco de dados
           final userVnMessage = VnMessage(
             chatId: widget.chatId, 
@@ -964,11 +1109,6 @@ EXAMPLE JSON OUTPUT:
       extraParams: {'thinking':{"type": enableThinking ? "enabled" : "disabled"}}
     );
     return response;
-  }
-  
-  void reloadPrevious() {
-
-
   }
 
 }

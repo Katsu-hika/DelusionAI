@@ -53,6 +53,42 @@ class ChatRepository {
     }
   }
 
+  /// Replaces the persona participant of a chat with a new persona.
+  Future<void> changeChatPersona(int chatId, int newPersonaId) async {
+    try {
+      final personaRow = await (db.select(db.participants).join([
+        innerJoin(
+          db.characters,
+          db.characters.id.equalsExp(db.participants.characterId),
+        ),
+      ])
+        ..where(
+          db.participants.chatId.equals(chatId) &
+          db.characters.isPersona.equals(true),
+        ))
+        .getSingleOrNull();
+
+      if(personaRow == null){
+        throw Exception("No persona participant found for this chat.");
+      }
+
+      final participant = personaRow.readTable(db.participants);
+      final int? participantId = participant.id;
+      if(participantId == null){
+        throw Exception("No persona participant id found for this chat.");
+      }
+      await (db.update(db.participants)
+            ..where((p) => p.id.equals(participantId)))
+          .write(
+            ParticipantsCompanion(
+              characterId: Value(newPersonaId),
+            ),
+          );
+    } catch (e) {
+      throw Exception("Database communication error: $e");
+    }
+  }
+
   /// Get last chat with character
   Future<Chat?> getLastChatWithCharacter(int characterId) async {
     final query = (db.select(db.chats))
