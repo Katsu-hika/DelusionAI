@@ -85,6 +85,10 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
                             child: Text("Edit Background"),
                           ),
                           const PopupMenuItem<String>(
+                            value: 'edit cg scenes',
+                            child: Text("Edit CG Scenes"),
+                          ),
+                          const PopupMenuItem<String>(
                             value: 'edit expressions',
                             child: Text("Edit Character Expressions"),
                           ),
@@ -99,6 +103,9 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
                           }
                           if(value == 'edit background'){
                             return locator<GoRouter>().go("/characters/${widget.characterId}/visualnovelgreetings/background/${vnGreetings[index].id!}");
+                          }
+                          if(value == 'edit cg scenes'){
+                            return locator<GoRouter>().go("/characters/${widget.characterId}/visualnovelgreetings/cg/${vnGreetings[index].id!}");
                           }
                           if(value == 'edit expressions'){
                             return locator<GoRouter>().go("/characters/${widget.characterId}/visualnovelgreetings/expressions/${vnGreetings[index].id!}");

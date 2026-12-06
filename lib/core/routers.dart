@@ -8,6 +8,7 @@ import 'package:chatia_proj/create_group_chat.dart';
 import 'package:chatia_proj/create_vn_chat.dart';
 import 'package:chatia_proj/create_vn_greeting.dart';
 import 'package:chatia_proj/duplicate_expression.dart';
+import 'package:chatia_proj/edit_cg_scenes.dart';
 import 'package:chatia_proj/edit_expressions.dart';
 import 'package:chatia_proj/edit_persona.dart';
 import 'package:chatia_proj/edit_vn_background.dart';
@@ -206,6 +207,13 @@ GoRouter createRouter(){
                   builder: (context, state){
                     final greetingId = state.pathParameters['greetingId']!;
                     return EditVnBackgroundPage(vnScenarioId: int.parse(greetingId));
+                  }
+                ),
+                GoRoute(
+                  path: 'cg/:greetingId',
+                  builder: (context, state){
+                    final greetingId = state.pathParameters['greetingId']!;
+                    return EditCgScenesPage(vnScenarioId: int.parse(greetingId));
                   }
                 ),
                 GoRoute(

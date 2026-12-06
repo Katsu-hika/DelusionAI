@@ -85,7 +85,7 @@ class _CharactersPageState extends State<CharactersPage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ChatIA'),
+        title: const Text('DelusionAI'),
         bottom: TabBar(
           controller: _tabController,
           tabs: const [

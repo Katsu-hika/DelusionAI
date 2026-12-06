@@ -1187,6 +1187,214 @@ class ParticipantsCompanion extends UpdateCompanion<Participant> {
   }
 }
 
+class $CgScenesTable extends CgScenes
+    with TableInfo<$CgScenesTable, CgSceneModel> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CgScenesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _vnScenarioIdMeta = const VerificationMeta(
+    'vnScenarioId',
+  );
+  @override
+  late final GeneratedColumn<int> vnScenarioId = GeneratedColumn<int>(
+    'vn_scenario_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES visual_novel_scenarios (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _imagePathMeta = const VerificationMeta(
+    'imagePath',
+  );
+  @override
+  late final GeneratedColumn<String> imagePath = GeneratedColumn<String>(
+    'image_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, vnScenarioId, name, imagePath];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cg_scenes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CgSceneModel> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('vn_scenario_id')) {
+      context.handle(
+        _vnScenarioIdMeta,
+        vnScenarioId.isAcceptableOrUnknown(
+          data['vn_scenario_id']!,
+          _vnScenarioIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_vnScenarioIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('image_path')) {
+      context.handle(
+        _imagePathMeta,
+        imagePath.isAcceptableOrUnknown(data['image_path']!, _imagePathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_imagePathMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CgSceneModel map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CgSceneModel(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      vnScenarioId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}vn_scenario_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      imagePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_path'],
+      )!,
+    );
+  }
+
+  @override
+  $CgScenesTable createAlias(String alias) {
+    return $CgScenesTable(attachedDatabase, alias);
+  }
+}
+
+class CgScenesCompanion extends UpdateCompanion<CgSceneModel> {
+  final Value<int> id;
+  final Value<int> vnScenarioId;
+  final Value<String> name;
+  final Value<String> imagePath;
+  const CgScenesCompanion({
+    this.id = const Value.absent(),
+    this.vnScenarioId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.imagePath = const Value.absent(),
+  });
+  CgScenesCompanion.insert({
+    this.id = const Value.absent(),
+    required int vnScenarioId,
+    required String name,
+    required String imagePath,
+  }) : vnScenarioId = Value(vnScenarioId),
+       name = Value(name),
+       imagePath = Value(imagePath);
+  static Insertable<CgSceneModel> custom({
+    Expression<int>? id,
+    Expression<int>? vnScenarioId,
+    Expression<String>? name,
+    Expression<String>? imagePath,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (vnScenarioId != null) 'vn_scenario_id': vnScenarioId,
+      if (name != null) 'name': name,
+      if (imagePath != null) 'image_path': imagePath,
+    });
+  }
+
+  CgScenesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? vnScenarioId,
+    Value<String>? name,
+    Value<String>? imagePath,
+  }) {
+    return CgScenesCompanion(
+      id: id ?? this.id,
+      vnScenarioId: vnScenarioId ?? this.vnScenarioId,
+      name: name ?? this.name,
+      imagePath: imagePath ?? this.imagePath,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (vnScenarioId.present) {
+      map['vn_scenario_id'] = Variable<int>(vnScenarioId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (imagePath.present) {
+      map['image_path'] = Variable<String>(imagePath.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CgScenesCompanion(')
+          ..write('id: $id, ')
+          ..write('vnScenarioId: $vnScenarioId, ')
+          ..write('name: $name, ')
+          ..write('imagePath: $imagePath')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -5176,6 +5384,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $VisualNovelScenariosTable(this);
   late final $ChatsTable chats = $ChatsTable(this);
   late final $ParticipantsTable participants = $ParticipantsTable(this);
+  late final $CgScenesTable cgScenes = $CgScenesTable(this);
   late final $TagsTable tags = $TagsTable(this);
   late final $CharacterTagsTable characterTags = $CharacterTagsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
@@ -5205,6 +5414,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxVnScenarioCharacter = Index(
     'idx_vn_scenario_character',
     'CREATE INDEX idx_vn_scenario_character ON visual_novel_scenarios (character_id)',
+  );
+  late final Index idxCgSceneScenario = Index(
+    'idx_cg_scene_scenario',
+    'CREATE INDEX idx_cg_scene_scenario ON cg_scenes (vn_scenario_id)',
   );
   late final Index idxChartagTag = Index(
     'idx_chartag_tag',
@@ -5263,6 +5476,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     visualNovelScenarios,
     chats,
     participants,
+    cgScenes,
     tags,
     characterTags,
     appSettings,
@@ -5276,6 +5490,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxParticipantChat,
     idxParticipantCharacter,
     idxVnScenarioCharacter,
+    idxCgSceneScenario,
     idxChartagTag,
     idxChartagCharacter,
     idxDefaultpersonaCharacter,
@@ -5318,6 +5533,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('participants', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'visual_novel_scenarios',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('cg_scenes', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -6381,6 +6603,27 @@ final class $$VisualNovelScenariosTableReferences
     );
   }
 
+  static MultiTypedResultKey<$CgScenesTable, List<CgSceneModel>>
+  _cgScenesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.cgScenes,
+    aliasName: $_aliasNameGenerator(
+      db.visualNovelScenarios.id,
+      db.cgScenes.vnScenarioId,
+    ),
+  );
+
+  $$CgScenesTableProcessedTableManager get cgScenesRefs {
+    final manager = $$CgScenesTableTableManager(
+      $_db,
+      $_db.cgScenes,
+    ).filter((f) => f.vnScenarioId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_cgScenesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$ExpressionsTable, List<ExpressionModel>>
   _expressionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.expressions,
@@ -6471,6 +6714,31 @@ class $$VisualNovelScenariosTableFilterComposer
           }) => $$ChatsTableFilterComposer(
             $db: $db,
             $table: $db.chats,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> cgScenesRefs(
+    Expression<bool> Function($$CgScenesTableFilterComposer f) f,
+  ) {
+    final $$CgScenesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.cgScenes,
+      getReferencedColumn: (t) => t.vnScenarioId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CgScenesTableFilterComposer(
+            $db: $db,
+            $table: $db.cgScenes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6632,6 +6900,31 @@ class $$VisualNovelScenariosTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> cgScenesRefs<T extends Object>(
+    Expression<T> Function($$CgScenesTableAnnotationComposer a) f,
+  ) {
+    final $$CgScenesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.cgScenes,
+      getReferencedColumn: (t) => t.vnScenarioId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CgScenesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.cgScenes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> expressionsRefs<T extends Object>(
     Expression<T> Function($$ExpressionsTableAnnotationComposer a) f,
   ) {
@@ -6674,6 +6967,7 @@ class $$VisualNovelScenariosTableTableManager
           PrefetchHooks Function({
             bool characterId,
             bool chatsRefs,
+            bool cgScenesRefs,
             bool expressionsRefs,
           })
         > {
@@ -6736,12 +7030,14 @@ class $$VisualNovelScenariosTableTableManager
               ({
                 characterId = false,
                 chatsRefs = false,
+                cgScenesRefs = false,
                 expressionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (chatsRefs) db.chats,
+                    if (cgScenesRefs) db.cgScenes,
                     if (expressionsRefs) db.expressions,
                   ],
                   addJoins:
@@ -6801,6 +7097,27 @@ class $$VisualNovelScenariosTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (cgScenesRefs)
+                        await $_getPrefetchedData<
+                          VisualNovelScenarioModel,
+                          $VisualNovelScenariosTable,
+                          CgSceneModel
+                        >(
+                          currentTable: table,
+                          referencedTable: $$VisualNovelScenariosTableReferences
+                              ._cgScenesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$VisualNovelScenariosTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).cgScenesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.vnScenarioId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                       if (expressionsRefs)
                         await $_getPrefetchedData<
                           VisualNovelScenarioModel,
@@ -6845,6 +7162,7 @@ typedef $$VisualNovelScenariosTableProcessedTableManager =
       PrefetchHooks Function({
         bool characterId,
         bool chatsRefs,
+        bool cgScenesRefs,
         bool expressionsRefs,
       })
     >;
@@ -7847,6 +8165,305 @@ typedef $$ParticipantsTableProcessedTableManager =
       (Participant, $$ParticipantsTableReferences),
       Participant,
       PrefetchHooks Function({bool chatId, bool characterId})
+    >;
+typedef $$CgScenesTableCreateCompanionBuilder =
+    CgScenesCompanion Function({
+      Value<int> id,
+      required int vnScenarioId,
+      required String name,
+      required String imagePath,
+    });
+typedef $$CgScenesTableUpdateCompanionBuilder =
+    CgScenesCompanion Function({
+      Value<int> id,
+      Value<int> vnScenarioId,
+      Value<String> name,
+      Value<String> imagePath,
+    });
+
+final class $$CgScenesTableReferences
+    extends BaseReferences<_$AppDatabase, $CgScenesTable, CgSceneModel> {
+  $$CgScenesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $VisualNovelScenariosTable _vnScenarioIdTable(_$AppDatabase db) =>
+      db.visualNovelScenarios.createAlias(
+        $_aliasNameGenerator(
+          db.cgScenes.vnScenarioId,
+          db.visualNovelScenarios.id,
+        ),
+      );
+
+  $$VisualNovelScenariosTableProcessedTableManager get vnScenarioId {
+    final $_column = $_itemColumn<int>('vn_scenario_id')!;
+
+    final manager = $$VisualNovelScenariosTableTableManager(
+      $_db,
+      $_db.visualNovelScenarios,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_vnScenarioIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CgScenesTableFilterComposer
+    extends Composer<_$AppDatabase, $CgScenesTable> {
+  $$CgScenesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$VisualNovelScenariosTableFilterComposer get vnScenarioId {
+    final $$VisualNovelScenariosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.vnScenarioId,
+      referencedTable: $db.visualNovelScenarios,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$VisualNovelScenariosTableFilterComposer(
+            $db: $db,
+            $table: $db.visualNovelScenarios,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CgScenesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CgScenesTable> {
+  $$CgScenesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$VisualNovelScenariosTableOrderingComposer get vnScenarioId {
+    final $$VisualNovelScenariosTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.vnScenarioId,
+          referencedTable: $db.visualNovelScenarios,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$VisualNovelScenariosTableOrderingComposer(
+                $db: $db,
+                $table: $db.visualNovelScenarios,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$CgScenesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CgScenesTable> {
+  $$CgScenesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get imagePath =>
+      $composableBuilder(column: $table.imagePath, builder: (column) => column);
+
+  $$VisualNovelScenariosTableAnnotationComposer get vnScenarioId {
+    final $$VisualNovelScenariosTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.vnScenarioId,
+          referencedTable: $db.visualNovelScenarios,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$VisualNovelScenariosTableAnnotationComposer(
+                $db: $db,
+                $table: $db.visualNovelScenarios,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$CgScenesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CgScenesTable,
+          CgSceneModel,
+          $$CgScenesTableFilterComposer,
+          $$CgScenesTableOrderingComposer,
+          $$CgScenesTableAnnotationComposer,
+          $$CgScenesTableCreateCompanionBuilder,
+          $$CgScenesTableUpdateCompanionBuilder,
+          (CgSceneModel, $$CgScenesTableReferences),
+          CgSceneModel,
+          PrefetchHooks Function({bool vnScenarioId})
+        > {
+  $$CgScenesTableTableManager(_$AppDatabase db, $CgScenesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CgScenesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CgScenesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CgScenesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> vnScenarioId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> imagePath = const Value.absent(),
+              }) => CgScenesCompanion(
+                id: id,
+                vnScenarioId: vnScenarioId,
+                name: name,
+                imagePath: imagePath,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int vnScenarioId,
+                required String name,
+                required String imagePath,
+              }) => CgScenesCompanion.insert(
+                id: id,
+                vnScenarioId: vnScenarioId,
+                name: name,
+                imagePath: imagePath,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$CgScenesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({vnScenarioId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (vnScenarioId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.vnScenarioId,
+                                referencedTable: $$CgScenesTableReferences
+                                    ._vnScenarioIdTable(db),
+                                referencedColumn: $$CgScenesTableReferences
+                                    ._vnScenarioIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CgScenesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CgScenesTable,
+      CgSceneModel,
+      $$CgScenesTableFilterComposer,
+      $$CgScenesTableOrderingComposer,
+      $$CgScenesTableAnnotationComposer,
+      $$CgScenesTableCreateCompanionBuilder,
+      $$CgScenesTableUpdateCompanionBuilder,
+      (CgSceneModel, $$CgScenesTableReferences),
+      CgSceneModel,
+      PrefetchHooks Function({bool vnScenarioId})
     >;
 typedef $$TagsTableCreateCompanionBuilder =
     TagsCompanion Function({Value<int> id, required String name});
@@ -11928,6 +12545,8 @@ class $AppDatabaseManager {
       $$ChatsTableTableManager(_db, _db.chats);
   $$ParticipantsTableTableManager get participants =>
       $$ParticipantsTableTableManager(_db, _db.participants);
+  $$CgScenesTableTableManager get cgScenes =>
+      $$CgScenesTableTableManager(_db, _db.cgScenes);
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
   $$CharacterTagsTableTableManager get characterTags =>
       $$CharacterTagsTableTableManager(_db, _db.characterTags);

@@ -60,21 +60,17 @@ class _SplashScreenState extends State<SplashScreen> {
             mainAxisSize: MainAxisSize.max,
             spacing:15,
             children: [
-              const Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
+              Expanded(
+                child: Center(
+                  child:
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text("CHAT", style: TextStyle(fontSize: 70, fontWeight: FontWeight.w600)),
-                        Text(" IA", style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold))
+                        const Text("DELUSION", style: TextStyle(fontSize: 60, fontWeight: FontWeight.w600)),
+                        Text("AI", style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                       ]
                     ),
-                    Text("PROJECT", style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-                    
-                  ],
                 ),
               ),
               StreamBuilder(
@@ -152,7 +148,7 @@ class _SplashScreenState extends State<SplashScreen> {
         spacing: 5,
         children: [
           const Text(
-            "Welcome to ChatAI Project!", 
+            "Welcome dear delusional friend!", 
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 20,
@@ -160,7 +156,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
           ),
           const Text(
-            "Before getting started, you must set a persona name.\nThis can be changed at any time on Settings.",
+            "Before getting started, you must set a persona name.\nThis can be changed at any time on Settings > Persona.",
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 10),

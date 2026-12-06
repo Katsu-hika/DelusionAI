@@ -301,6 +301,10 @@ class ChatRepository {
       ..where((t) => t.chatId.equals(chatId))
       ..orderBy([(t) => OrderingTerm.asc(t.timestamp)]))
       .get();
+    final cgScenes = await (db.select(db.cgScenes)
+      ..where((cg) => cg.vnScenarioId.equals(chatLog.$1.vnScenarioId))
+      ..orderBy([(cg) => OrderingTerm.asc(cg.id)]))
+      .get();
 
     return VnChatState(
       log: VnChatLog(
@@ -310,7 +314,8 @@ class ChatRepository {
       ),
       appSettings: appSettings,
       expressions: chatLog.$3,
-      backgroundImgPath: chatLog.$4
+      backgroundImgPath: chatLog.$4,
+      cgScenes: cgScenes,
     );
   }
   
