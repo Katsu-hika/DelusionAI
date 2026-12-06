@@ -9,9 +9,10 @@ class GroupVisualNovelScenarioModel {
   final String? scenarioSummary;
   final String? backgroundImgPath;
   final List<GroupExpressionModel> expressions;
+  final int initialExpressionSheet;
 
 
-  GroupVisualNovelScenarioModel({this.id, required this.groupId, required this.content, this.scenarioSummary, this.backgroundImgPath, this.expressions = const []});
+  GroupVisualNovelScenarioModel({this.id, required this.groupId, required this.content, this.scenarioSummary, this.backgroundImgPath, this.expressions = const [], this.initialExpressionSheet = 1});
 }
 
 extension GroupVisualNovelScenarioExtension on GroupVisualNovelScenarioModel{
@@ -22,6 +23,7 @@ extension GroupVisualNovelScenarioExtension on GroupVisualNovelScenarioModel{
       content: Value(content),
       scenarioSummary: Value(scenarioSummary),
       backgroundImgPath: Value(backgroundImgPath),
+      initialExpressionSheet: Value(initialExpressionSheet),
     );
   }
 }

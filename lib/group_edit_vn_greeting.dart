@@ -33,6 +33,8 @@ class _GroupEditVnGreetingPageState extends State<GroupEditVnGreetingPage> {
   GroupModel? _group;
   GroupVisualNovelScenarioModel? _vnGreeting;
   List<Character> _characters = [];
+  List<int> _availableSheets = const [];
+  int _initialExpressionSheet = 1;
   bool _loading = true;
   String? _error;
 
@@ -67,11 +69,24 @@ class _GroupEditVnGreetingPageState extends State<GroupEditVnGreetingPage> {
           .getCharacter(group.characterId1);
       final character2 = await locator<CharacterRepository>()
           .getCharacter(group.characterId2);
+      final repository = locator<AlternateGreetingsRepository>();
+      final expressions1 = await repository.getCharacterExpressions(character1.id!);
+      final expressions2 = await repository.getCharacterExpressions(character2.id!);
+      final Set<int> sheets = <int>{
+        ...expressions1.map((expression) => expression.sheet),
+        ...expressions2.map((expression) => expression.sheet),
+      };
+      final List<int> sortedSheets = sheets.toList()..sort();
+      final int initialSheet = sortedSheets.contains(vnGreeting.initialExpressionSheet)
+          ? vnGreeting.initialExpressionSheet
+          : (sortedSheets.isNotEmpty ? sortedSheets.first : 1);
 
       setState(() {
         _group = group;
         _vnGreeting = vnGreeting;
         _characters = [character1, character2];
+        _availableSheets = sortedSheets;
+        _initialExpressionSheet = initialSheet;
         _loading = false;
         _populateEntries(vnGreeting);
       });
@@ -164,6 +179,38 @@ class _GroupEditVnGreetingPageState extends State<GroupEditVnGreetingPage> {
                       border: OutlineInputBorder(),
                       hint: Text(
                         'Give a title or synopsis of the visual novel in a short sentence.',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Initial Expression Sheet',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  InputDecorator(
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      helperText:
+                          'Used when the group chat starts. Each character falls back to its first available sheet if needed.',
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int>(
+                        value: _initialExpressionSheet,
+                        isExpanded: true,
+                        items:
+                            (_availableSheets.isEmpty ? <int>[1] : _availableSheets)
+                                .map((int sheet) => DropdownMenuItem<int>(
+                                      value: sheet,
+                                      child: Text('Expression Sheet $sheet'),
+                                    ))
+                                .toList(),
+                        onChanged: (int? value) {
+                          if (value == null) return;
+                          setState(() {
+                            _initialExpressionSheet = value;
+                          });
+                        },
                       ),
                     ),
                   ),
@@ -290,6 +337,7 @@ class _GroupEditVnGreetingPageState extends State<GroupEditVnGreetingPage> {
         content: jsonString,
         scenarioSummary: summaryController.text,
         backgroundImgPath: _vnGreeting?.backgroundImgPath,
+        initialExpressionSheet: _initialExpressionSheet,
       );
       //salva no banco
       await locator<AlternateGreetingsRepository>()

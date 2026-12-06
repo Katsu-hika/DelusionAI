@@ -49,6 +49,9 @@ class Chats extends Table{
   IntColumn get vnScenarioId => integer().named('vn_scenario_id').references(VisualNovelScenarios, #id, onDelete: KeyAction.cascade)();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get lastMessage => dateTime()();
+  IntColumn get selectedExpressionSheet => integer().named('selected_expression_sheet').nullable()();
+  IntColumn get selectedGroupExpressionSheetCharacter1 => integer().named('selected_group_expression_sheet_character1').nullable()();
+  IntColumn get selectedGroupExpressionSheetCharacter2 => integer().named('selected_group_expression_sheet_character2').nullable()();
 }
 
 @TableIndex(name: 'idx_participant_chat', columns: {#chatId})
@@ -92,6 +95,7 @@ class VisualNovelScenarios extends Table {
   TextColumn get content => text()();
   TextColumn get scenarioSummary => text().nullable()();
   TextColumn get backgroundImgPath => text().nullable()();
+  IntColumn get startingExpressionSheet => integer().named('starting_expression_sheet').withDefault(const Constant(1))();
 }
 
 @TableIndex(name: 'idx_group_vn_scenario_group', columns: {#groupId})
@@ -102,6 +106,7 @@ class GroupVisualNovelScenarios extends Table {
   TextColumn get content => text()();
   TextColumn get scenarioSummary => text().nullable()();
   TextColumn get backgroundImgPath => text().nullable()();
+  IntColumn get initialExpressionSheet => integer().named('initial_expression_sheet').withDefault(const Constant(1))();
 }
 
 @TableIndex(name: 'idx_cg_scene_scenario', columns: {#vnScenarioId})
@@ -113,16 +118,16 @@ class CgScenes extends Table {
   TextColumn get imagePath => text().named('image_path')();
 }
 
-@TableIndex(name: 'idx_expression_scenario', columns: {#vnScenarioId})
+@TableIndex(name: 'idx_character_expression_character', columns: {#characterId})
+@TableIndex(name: 'idx_character_expression_sheet', columns: {#characterId, #sheet})
 @UseRowClass(ExpressionModel)
-class Expressions extends Table {
+class CharacterExpressions extends Table {
   IntColumn get id => integer().autoIncrement()();
+  IntColumn get characterId => integer().named('character_id').references(Characters, #id, onDelete: KeyAction.cascade)();
   TextColumn get name => text()();
   TextColumn get meaning => text()();
-  IntColumn get vnScenarioId => integer().named('vn_scenario_id').references(VisualNovelScenarios, #id, onDelete: KeyAction.cascade)();
-  BoolColumn get nude => boolean().named('nude').withDefault(const Constant(false))();
   IntColumn get sheet => integer().named('sheet').withDefault(const Constant(1))();
-  TextColumn get expressionImgPath => text()();
+  TextColumn get expressionImgPath => text().named('expression_img_path')();
 }
 
 @TableIndex(name: 'idx_group_expression_scenario', columns: {#vnScenarioId})
@@ -211,7 +216,7 @@ class Groups extends Table{
   Tags,
   CharacterTags,
   AppSettings,
-  Expressions,
+  CharacterExpressions,
   VnMessages,
   Groups,
   GroupVisualNovelScenarios,
@@ -225,7 +230,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 14;
 
 
   //dart run build_runner build
@@ -267,12 +272,22 @@ class AppDatabase extends _$AppDatabase {
           if (from < 8) {
             // Expression sheets: the legacy standard set becomes sheet 1 and
             // the legacy NSFW set becomes sheet 2.
-            await addColumnIfNotExists(m, expressions, expressions.sheet);
-            // New rows already default to sheet 1; only the old NSFW rows need
-            // to be moved to sheet 2.
-            await customStatement(
-              'UPDATE expressions SET sheet = 2 WHERE nude = 1',
-            );
+            final columns = await customSelect(
+              'PRAGMA table_info(expressions)',
+            ).get();
+            if (columns.isNotEmpty) {
+              final hasSheet = columns.any(
+                (row) => row.read<String>('name') == 'sheet',
+              );
+              if (!hasSheet) {
+                await customStatement(
+                  'ALTER TABLE expressions ADD COLUMN sheet INTEGER NOT NULL DEFAULT 1',
+                );
+              }
+              await customStatement(
+                'UPDATE expressions SET sheet = 2 WHERE nude = 1',
+              );
+            }
           }
           if (from < 9) {
             // Group scenarios get the same optional expression sheets.
@@ -293,10 +308,154 @@ class AppDatabase extends _$AppDatabase {
             // Static CG images attached to each single-character VN scenario.
             await m.createTable(cgScenes);
           }
+          if (from < 12) {
+            // Expressions move from scenarios to characters. Every old sheet is
+            // copied before the legacy table is removed.
+            await addColumnIfNotExists(
+              m,
+              visualNovelScenarios,
+              visualNovelScenarios.startingExpressionSheet,
+            );
+            await m.createTable(characterExpressions);
+            await _migrateScenarioExpressionsToCharacterExpressions();
+            await customStatement('DROP TABLE IF EXISTS expressions');
+          }
+          if (from < 13) {
+            // Remember the expression sheet chosen in each VN chat.
+            await addColumnIfNotExists(
+              m,
+              chats,
+              chats.selectedExpressionSheet,
+            );
+          }
+          if (from < 14) {
+            // Group scenarios get an initial sheet and each group chat keeps
+            // the independently chosen sheet for both characters.
+            await addColumnIfNotExists(
+              m,
+              groupVisualNovelScenarios,
+              groupVisualNovelScenarios.initialExpressionSheet,
+            );
+            await addColumnIfNotExists(
+              m,
+              chats,
+              chats.selectedGroupExpressionSheetCharacter1,
+            );
+            await addColumnIfNotExists(
+              m,
+              chats,
+              chats.selectedGroupExpressionSheetCharacter2,
+            );
+          }
           print("finished update");
         }
       }
     );
+  }
+
+  /// Copies the legacy scenario expressions into character expression sheets.
+  ///
+  /// A character can have several scenarios that used the same sheet number. To
+  /// avoid overwriting different images, identical sheets are reused and any
+  /// conflicting sheet gets the next free number.
+  Future<void> _migrateScenarioExpressionsToCharacterExpressions() async {
+    final legacyTable = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'expressions'",
+    ).get();
+    if (legacyTable.isEmpty) return;
+
+    final rows = await customSelect(
+      'SELECT v.character_id AS character_id, e.vn_scenario_id AS scenario_id, '
+      'e.sheet AS sheet, e.name AS name, e.meaning AS meaning, '
+      'e.expression_img_path AS expression_img_path '
+      'FROM expressions e '
+      'INNER JOIN visual_novel_scenarios v ON v.id = e.vn_scenario_id '
+      'ORDER BY v.character_id, e.vn_scenario_id, e.sheet, e.name',
+    ).get();
+    if (rows.isEmpty) return;
+
+    final Map<(int, int, int), List<QueryRow>> groups = {};
+    for (final row in rows) {
+      final characterId = row.read<int>('character_id');
+      final scenarioId = row.read<int>('scenario_id');
+      final sheet = row.readNullable<int>('sheet') ?? 1;
+      groups.putIfAbsent((characterId, scenarioId, sheet), () => []).add(row);
+    }
+
+    final Map<int, Set<int>> usedSheets = {};
+    final Map<String, int> signatureToSheet = {};
+    final Map<(int, int), int> scenarioSheetMap = {};
+    final Map<int, int> scenarioMinOldSheet = {};
+    final List<({int characterId, String name, String meaning, String path, int sheet})> inserts = [];
+
+    for (final entry in groups.entries) {
+      final (characterId, scenarioId, oldSheet) = entry.key;
+      final groupRows = entry.value;
+      final signatureParts = <String>[];
+      for (final row in groupRows) {
+        signatureParts.add(
+          '${row.read<String>('name')}|${row.read<String>('expression_img_path')}',
+        );
+      }
+      signatureParts.sort();
+      final signatureKey = '$characterId|${signatureParts.join('|')}';
+
+      int newSheet;
+      final existingSheet = signatureToSheet[signatureKey];
+      if (existingSheet != null) {
+        newSheet = existingSheet;
+      } else {
+        final used = usedSheets.putIfAbsent(characterId, () => <int>{});
+        newSheet = 1;
+        while (used.contains(newSheet)) {
+          newSheet++;
+        }
+        used.add(newSheet);
+        signatureToSheet[signatureKey] = newSheet;
+        for (final row in groupRows) {
+          inserts.add((
+            characterId: characterId,
+            name: row.read<String>('name'),
+            meaning: row.read<String>('meaning'),
+            path: row.read<String>('expression_img_path'),
+            sheet: newSheet,
+          ));
+        }
+      }
+
+      scenarioSheetMap[(scenarioId, oldSheet)] = newSheet;
+      final currentMin = scenarioMinOldSheet[scenarioId];
+      if (currentMin == null || oldSheet < currentMin) {
+        scenarioMinOldSheet[scenarioId] = oldSheet;
+      }
+    }
+
+    await batch((batch) {
+      for (final insert in inserts) {
+        batch.insert(
+          characterExpressions,
+          CharacterExpressionsCompanion.insert(
+            characterId: insert.characterId,
+            name: insert.name,
+            meaning: insert.meaning,
+            expressionImgPath: insert.path,
+            sheet: Value(insert.sheet),
+          ),
+        );
+      }
+    });
+
+    for (final entry in scenarioMinOldSheet.entries) {
+      final scenarioId = entry.key;
+      final startingSheet = scenarioSheetMap[(scenarioId, entry.value)] ?? 1;
+      await (update(visualNovelScenarios)
+            ..where((scenario) => scenario.id.equals(scenarioId)))
+          .write(
+            VisualNovelScenariosCompanion(
+              startingExpressionSheet: Value(startingSheet),
+            ),
+          );
+    }
   }
 
   static QueryExecutor _openConnection() {

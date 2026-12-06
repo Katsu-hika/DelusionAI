@@ -90,6 +90,8 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
       setState(() {
         _character1 = character1;
         _character2 = character2;
+        _character1Controller.characterId = character1.id;
+        _character2Controller.characterId = character2.id;
         _character1Controller.scenarios = scenarios1;
         _character2Controller.scenarios = scenarios2;
         _loading = false;
@@ -106,8 +108,8 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
   Future<void> _loadExpressions(
     _CharacterExpressionsController controller,
   ) async {
-    final scenarioId = controller.selectedScenarioId;
-    if (scenarioId == null) return;
+    final characterId = controller.characterId;
+    if (characterId == null) return;
 
     setState(() {
       controller.loadingExpressions = true;
@@ -116,8 +118,8 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
 
     try {
       final expressions =
-          await locator<AlternateGreetingsRepository>().getExpressions(
-        scenarioId,
+          await locator<AlternateGreetingsRepository>().getCharacterExpressions(
+        characterId,
       );
       if (!mounted) return;
       setState(() {
@@ -147,15 +149,6 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
   }
 
   Future<void> _saveExpressions() async {
-    final scenario1Id = _character1Controller.selectedScenarioId;
-    final scenario2Id = _character2Controller.selectedScenarioId;
-    if (scenario1Id == null || scenario2Id == null) {
-      SnackbarService.showSnackbar(
-        'Select a scenario for both characters before saving.',
-      );
-      return;
-    }
-
     final character1 = _character1;
     final character2 = _character2;
     if (character1 == null ||
@@ -168,9 +161,9 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
 
     try {
       final expressions1 = await locator<AlternateGreetingsRepository>()
-          .getExpressions(scenario1Id);
+          .getCharacterExpressions(character1.id!);
       final expressions2 = await locator<AlternateGreetingsRepository>()
-          .getExpressions(scenario2Id);
+          .getCharacterExpressions(character2.id!);
 
       final groupExpressions = <GroupExpressionModel>[
         ..._buildGroupExpressions(expressions1, character1.id!, _selectedSheet),
@@ -345,7 +338,7 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
         ),
         const SizedBox(height: 12),
         FilledButton.icon(
-          onPressed: controller.selectedScenarioId == null
+          onPressed: controller.characterId == null
               ? null
               : () => _loadExpressions(controller),
           icon: const Icon(Icons.remove_red_eye),
@@ -380,7 +373,7 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
           ),
         ] else
           const Text(
-            'Select a scenario and tap "View Expressions" to preview its sprite sheet.',
+            'Tap "View Expressions" to preview the selected character sheet.',
           ),
       ],
     );
@@ -388,6 +381,7 @@ class _GroupEditExpressionsPageState extends State<GroupEditExpressionsPage> {
 }
 
 class _CharacterExpressionsController {
+  int? characterId;
   List<VisualNovelScenarioModel> scenarios = [];
   int? selectedScenarioId;
   List<ExpressionModel> expressions = [];

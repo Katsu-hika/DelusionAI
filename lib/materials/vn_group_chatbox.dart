@@ -17,9 +17,10 @@ class VnGroupChatBoxController extends ChangeNotifier {
   // --- NOVOS ESTADOS: Controle do Typewriter ---
   // O ValueNotifier que sua Widget Filha (ValueListenableBuilder) vai escutar
   final ValueNotifier<String> typewriterNotifier = ValueNotifier<String>('');
-  
+
   bool _isStreaming = false;
-  bool get isStreaming => _isStreaming; // Getter público para o Pai/Filho consultarem
+  bool get isStreaming =>
+      _isStreaming; // Getter público para o Pai/Filho consultarem
 
   ScrollController scrollController = ScrollController();
 
@@ -41,7 +42,8 @@ class VnGroupChatBoxController extends ChangeNotifier {
     _typewriterTimer = Timer.periodic(speed, (timer) {
       if (charIndex < _vnSentences[_currentIndex].sentence.length) {
         // Adiciona a próxima letra
-        typewriterNotifier.value += _vnSentences[_currentIndex].sentence[charIndex];
+        typewriterNotifier.value +=
+            _vnSentences[_currentIndex].sentence[charIndex];
         _scrollToBottom();
         charIndex++;
       } else {
@@ -93,14 +95,13 @@ class VnGroupChatBoxController extends ChangeNotifier {
   }
 
   /// Chama o próximo sentence
-  void next(){
-    _currentIndex = _currentIndex+1;
-    if(_vnSentences.isNotEmpty && (_currentIndex < _vnSentences.length)){
+  void next() {
+    _currentIndex = _currentIndex + 1;
+    if (_vnSentences.isNotEmpty && (_currentIndex < _vnSentences.length)) {
       _charName = _vnSentences[_currentIndex].name;
       startTypewriter();
-    }
-    else{
-      _currentIndex = _currentIndex-1;
+    } else {
+      _currentIndex = _currentIndex - 1;
     }
   }
 
@@ -111,7 +112,7 @@ class VnGroupChatBoxController extends ChangeNotifier {
   }
 
   @override
-  void dispose(){
+  void dispose() {
     _typewriterTimer?.cancel();
     typewriterNotifier.dispose();
     scrollController.dispose();
@@ -125,17 +126,20 @@ class VnGroupChatBox extends StatefulWidget {
   final Widget? Function()? onFinishStreaming;
   final CustomTextStyle? customStyle;
 
+  /// Optional inline reply composer rendered below the dialogue text.
+  final Widget? replyInput;
+
   const VnGroupChatBox({
-    super.key, 
+    super.key,
     required this.controller,
     this.onStreaming,
     this.onFinishStreaming,
     this.customStyle,
+    this.replyInput,
   });
 
   @override
   State<VnGroupChatBox> createState() => _VnGroupChatBoxState();
-
 }
 
 class _VnGroupChatBoxState extends State<VnGroupChatBox> {
@@ -162,22 +166,23 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
     }
   }
 
-  void _onControllerUpdate(){
-    if(mounted){
-      setState((){
+  void _onControllerUpdate() {
+    if (mounted) {
+      setState(() {
         _syncStreamingCallback(widget.controller.isStreaming);
       });
     }
   }
 
   @override
-  void dispose(){
+  void dispose() {
     widget.controller.removeListener(_onControllerUpdate);
     super.dispose();
   }
+
   String? sentence;
 
-  int _calculateLines(String text, TextStyle style, double maxWidth){
+  int _calculateLines(String text, TextStyle style, double maxWidth) {
     final textPainter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
@@ -189,10 +194,10 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
 
   /// Retorna a porcentagem da tela com base no número de linhas
   double _getContainerHeightFactor(int lineCount) {
-    if (lineCount <= 1) return 0.11;
-    if (lineCount == 2) return 0.11;
-    if (lineCount == 3) return 0.14;
-    return 0.17; // 4 linhas ou mais
+    //if (lineCount <= 1) return 0.11;
+    //if (lineCount == 2) return 0.11;
+    //if (lineCount == 3) return 0.14;
+    return 0.21; // 4 linhas ou mais
   }
 
   @override
@@ -211,34 +216,41 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
     //Resolve o estilo do texto do chat: valores vindos do banco (podem ser
     //null) caem para as cores/tamanho padrão da caixa de diálogo.
     final CustomTextStyle? providedStyle = widget.customStyle;
-    final Color baseTextColor = providedStyle?.baseTextColor ?? kDefaultChatBaseTextColor;
-    final Color quoteTextColor = providedStyle?.quotedTextColor ?? kDefaultChatQuoteTextColor;
-    final Color asteriskTextColor = providedStyle?.asteriskTextColor ?? kDefaultChatAsteriskTextColor;
+    final Color baseTextColor =
+        providedStyle?.baseTextColor ?? kDefaultChatBaseTextColor;
+    final Color quoteTextColor =
+        providedStyle?.quotedTextColor ?? kDefaultChatQuoteTextColor;
+    final Color asteriskTextColor =
+        providedStyle?.asteriskTextColor ?? kDefaultChatAsteriskTextColor;
     final double fontSize = providedStyle?.fontSize ?? kDefaultChatFontSize;
     final TextStyle textStyle = TextStyle(height: 1.4, fontSize: fontSize);
 
     //1. Calcula o total de linhas com a string COMPLETA
     final int totalLines = _calculateLines(
-      controller._currentFullText, 
+      controller._currentFullText,
       textStyle,
-      availableWidth
+      availableWidth,
     );
 
     // 2. Determina a altura final do container em pixels.
     // Em landscape a altura da tela é pequena, então garantimos um tamanho
     // mínimo para a caixa de diálogo continuar legível.
-    final double targetHeight = (screenSize.height * _getContainerHeightFactor(totalLines))
-        .clamp(100.0, screenSize.height * 0.35)
-        .toDouble();
+    final double replyInputExtraHeight = widget.replyInput == null
+        ? 0
+        : (screenSize.height * 0.14); //(screenSize.height * 0.18 < 140 ? 140 : screenSize.height * 0.18);
+    final double targetHeight =
+        (screenSize.height * _getContainerHeightFactor(totalLines))
+            .clamp(100.0, screenSize.height * 0.35)
+            .toDouble() +
+        replyInputExtraHeight;
 
     print("[VN GROUP CHATBOX] sentence : $sentence");
     print("[VN GROUP CHATBOX] full text: ${controller._currentFullText}");
 
-
     return Stack(
       children: [
         Container(
-          height: targetHeight ,
+          height: targetHeight,
           width: double.infinity,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
@@ -249,19 +261,19 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
                 Color.fromARGB(200, 0, 0, 0),
               ],
               tileMode: TileMode.clamp,
-              stops: [0.0, 0.2]
-            )
+              stops: [0.0, 0.2],
+            ),
           ),
-          // The title and the sentence occupy 95% of the chatbox width; the
-          // rightmost 5% is reserved for the floating icons (tap-to-continue
-          // arrow, loading spinner and Reply button).
+          // While the reply composer is hidden, keep a small right margin for
+          // the floating status icons (continue arrow/loading spinner). With
+          // the composer shown, text and input use the full width.
           child: FractionallySizedBox(
-            widthFactor: 0.95,
+            widthFactor: widget.replyInput == null ? 0.95 : 1.0,
             alignment: Alignment.centerLeft,
             child: Padding(
               padding: const EdgeInsetsGeometry.all(10),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start, 
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     displayedName,
@@ -289,7 +301,7 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
                               Colors.white,
                             ],
                             // Controla onde o fade começa e termina (valores entre 0.0 e 1.0)
-                            stops: [0.0, 0.15, 0.85, 1.0], 
+                            stops: [0.0, 0.15, 0.85, 1.0],
                           ).createShader(bounds);
                         },
                         // O BlendMode.dstIn faz com que a opacidade do Shader mascare o filho
@@ -299,10 +311,12 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
                           padding: const EdgeInsets.only(top: 4),
                           physics: const BouncingScrollPhysics(),
                           child: ValueListenableBuilder<String>(
-                            valueListenable: controller.typewriterNotifier, 
-                            builder: (context, sentence, _){
-                              if(!controller.isStreaming && sentence.isEmpty){
-                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                            valueListenable: controller.typewriterNotifier,
+                            builder: (context, sentence, _) {
+                              if (!controller.isStreaming && sentence.isEmpty) {
+                                WidgetsBinding.instance.addPostFrameCallback((
+                                  _,
+                                ) {
                                   controller.startTypewriter();
                                 });
                               }
@@ -316,26 +330,25 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
                                 ),
                                 style: textStyle,
                               );
-                            }
+                            },
                           ),
                         ),
                       ),
                     ),
                   ),
+                  if (widget.replyInput != null) ...[
+                    const SizedBox(height: 6),
+                    widget.replyInput!,
+                  ],
                 ],
               ),
             ),
           ),
         ),
-        // Indicator (tap-to-continue arrow, loading spinner or Reply button)
-        // floating at the bottom end of the chatbox.
+        // Indicator (tap-to-continue arrow or loading spinner) floating at the
+        // bottom end of the chatbox.
         if (_callbackWidget != null)
-          Positioned(
-            right: 5,
-            bottom: 2,
-              child:
-              _callbackWidget!,
-          ),
+          Positioned(right: 5, bottom: 2, child: _callbackWidget!),
       ],
     );
   }

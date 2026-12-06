@@ -9,6 +9,7 @@ class VnChatState {
   final AppSetting appSettings;
   final String? backgroundImgPath;
   final List<CgSceneModel>? cgScenes;
+  final int startingExpressionSheet;
 
   VnChatState({
     this.log,
@@ -16,5 +17,6 @@ class VnChatState {
     required this.appSettings,
     this.backgroundImgPath,
     this.cgScenes,
+    this.startingExpressionSheet = 1,
   });
 }

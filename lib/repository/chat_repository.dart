@@ -3,7 +3,6 @@ import 'package:chatia_proj/database/database.dart';
 import 'package:chatia_proj/models/character.dart';
 import 'package:chatia_proj/models/chat.dart';
 import 'package:chatia_proj/models/expression.dart';
-import 'package:chatia_proj/models/group_expression.dart';
 import 'package:chatia_proj/models/participant.dart';
 import 'package:chatia_proj/models/recent_chat.dart';
 import 'package:chatia_proj/models/vn_chat_state.dart';
@@ -213,6 +212,40 @@ class ChatRepository {
     }
   }
 
+  /// Persists the expression sheet selected for a single-character VN chat.
+  Future<void> saveVnChatExpressionSheet(int chatId, int sheet) async {
+    try {
+      await (db.update(db.chats)..where((c) => c.id.equals(chatId))).write(
+        ChatsCompanion(selectedExpressionSheet: Value(sheet)),
+      );
+    } catch (e) {
+      throw Exception("Database communication error: $e");
+    }
+  }
+
+  /// Persists one or both character expression sheets for a group chat.
+  Future<void> saveVnGroupChatExpressionSheets(
+    int chatId, {
+    int? character1Sheet,
+    int? character2Sheet,
+  }) async {
+    if (character1Sheet == null && character2Sheet == null) return;
+    try {
+      await (db.update(db.chats)..where((c) => c.id.equals(chatId))).write(
+        ChatsCompanion(
+          selectedGroupExpressionSheetCharacter1: character1Sheet == null
+              ? const Value.absent()
+              : Value(character1Sheet),
+          selectedGroupExpressionSheetCharacter2: character2Sheet == null
+              ? const Value.absent()
+              : Value(character2Sheet),
+        ),
+      );
+    } catch (e) {
+      throw Exception("Database communication error: $e");
+    }
+  }
+
   /// Update the chatname
   Future updateChatName(int chatId, String newChatName) async{
     return (db.update(db.chats)
@@ -242,7 +275,8 @@ class ChatRepository {
   }
 
   /// Carrega chat + characters + expressões + background uma única vez
-  Future<(Chat, List<Character>, List<ExpressionModel>, String?)> loadVnChatLog(int chatId) async {
+  Future<(Chat, List<Character>, List<ExpressionModel>, String?, int)>
+      loadVnChatLog(int chatId) async {
     final chat = await (db.select(db.chats)
       ..where((t) => t.id.equals(chatId)))
         .getSingle();
@@ -256,12 +290,32 @@ class ChatRepository {
         .get()
         .then((rows) => rows.map((row) => row.readTable(db.characters)).toList());
 
-    // Load expressions from vn scenario
-    final expressions = await (db.select(db.expressions)..where((e) => e.vnScenarioId.equals(chat.vnScenarioId))).get();
-    final vnScenario = await (db.select(db.visualNovelScenarios)..where((v) => v.id.equals(chat.vnScenarioId))).getSingle();
+    // Expressions belong to the character now, not to the scenario.
+    Character? vnCharacter;
+    for (final character in characters) {
+      if (!character.isPersona) {
+        vnCharacter = character;
+        break;
+      }
+    }
+    final int? characterId = vnCharacter?.id;
+    final List<ExpressionModel> expressions = characterId == null
+        ? <ExpressionModel>[]
+        : await (db.select(db.characterExpressions)
+              ..where((e) => e.characterId.equals(characterId)))
+            .get();
+    final vnScenario = await (db.select(db.visualNovelScenarios)
+          ..where((v) => v.id.equals(chat.vnScenarioId)))
+        .getSingle();
     final backgroundImgPath = vnScenario.backgroundImgPath;
 
-    return (chat, characters, expressions, backgroundImgPath);
+    return (
+      chat,
+      characters,
+      expressions,
+      backgroundImgPath,
+      vnScenario.startingExpressionSheet,
+    );
   }
 
   /// Watch vn chat state
@@ -274,7 +328,7 @@ class ChatRepository {
 
     // 2. Converte o Future em Stream (emite 1 vez), depois switchMap para o Stream de mensagens
     return Stream.fromFuture(staticDataFuture).switchMap((results) {
-      final chatLog = results[0] as (Chat, List<Character>, List<ExpressionModel>, String?);
+      final chatLog = results[0] as (Chat, List<Character>, List<ExpressionModel>, String?, int);
       final appSettings = results[1] as AppSetting;
 
       //3. Agora sim, assiste somente as mensagens
@@ -288,6 +342,7 @@ class ChatRepository {
           appSettings: appSettings,
           expressions: chatLog.$3,
           backgroundImgPath: chatLog.$4,
+          startingExpressionSheet: chatLog.$5,
         );
       });
     });
@@ -316,6 +371,7 @@ class ChatRepository {
       expressions: chatLog.$3,
       backgroundImgPath: chatLog.$4,
       cgScenes: cgScenes,
+      startingExpressionSheet: chatLog.$5,
     );
   }
   
@@ -402,7 +458,8 @@ class ChatRepository {
   }
 
   /// Carrega chat + characters + expressões + background uma única vez
-  Future<(Chat, List<Character>, List<GroupExpressionModel>, String?)> loadVnGroupChatLog(int chatId) async {
+  Future<(Chat, List<Character>, List<ExpressionModel>, String?, int)>
+      loadVnGroupChatLog(int chatId) async {
     final chat = await (db.select(db.chats)
       ..where((t) => t.type.equals('group') & t.id.equals(chatId)))
         .getSingle();
@@ -416,12 +473,29 @@ class ChatRepository {
         .get()
         .then((rows) => rows.map((row) => row.readTable(db.characters)).toList());
 
-    // Load expressions from vn scenario
-    final expressions = await (db.select(db.groupExpressions)..where((e) => e.vnScenarioId.equals(chat.vnScenarioId))).get();
-    final vnScenario = await (db.select(db.groupVisualNovelScenarios)..where((v) => v.id.equals(chat.vnScenarioId))).getSingle();
+    // Group chats use the expressions owned by each participating character.
+    final vnCharacterIds = characters
+        .where((character) => !character.isPersona)
+        .map((character) => character.id)
+        .whereType<int>()
+        .toList();
+    final List<ExpressionModel> expressions = vnCharacterIds.isEmpty
+        ? <ExpressionModel>[]
+        : await (db.select(db.characterExpressions)
+              ..where((e) => e.characterId.isIn(vnCharacterIds)))
+            .get();
+    final vnScenario = await (db.select(db.groupVisualNovelScenarios)
+          ..where((v) => v.id.equals(chat.vnScenarioId)))
+        .getSingle();
     final backgroundImgPath = vnScenario.backgroundImgPath;
 
-    return (chat, characters, expressions, backgroundImgPath);
+    return (
+      chat,
+      characters,
+      expressions,
+      backgroundImgPath,
+      vnScenario.initialExpressionSheet,
+    );
   }
 
   /// get vn chat state
@@ -441,7 +515,8 @@ class ChatRepository {
       ),
       appSettings: appSettings,
       expressions: chatLog.$3,
-      backgroundImgPath: chatLog.$4
+      backgroundImgPath: chatLog.$4,
+      initialExpressionSheet: chatLog.$5,
     );
   }
 

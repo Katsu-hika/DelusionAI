@@ -14,7 +14,6 @@ import 'package:chatia_proj/edit_persona.dart';
 import 'package:chatia_proj/edit_vn_background.dart';
 import 'package:chatia_proj/edit_vn_greeting.dart';
 import 'package:chatia_proj/group_create_vn_chat.dart';
-import 'package:chatia_proj/group_edit_expressions.dart';
 import 'package:chatia_proj/group_edit_vn_background.dart';
 import 'package:chatia_proj/group_edit_vn_greeting.dart';
 import 'package:chatia_proj/import_visual_novel_greeting.dart';
@@ -110,29 +109,6 @@ GoRouter createRouter(){
                     return GroupEditVnBackgroundPage(vnScenarioId: int.parse(greetingId));
                   }
                 ),
-                GoRoute(
-                  path: 'expressions/:greetingId',
-                  builder: (context, state){
-                    final groupId = state.pathParameters['groupId']!;
-                    final greetingId = state.pathParameters['greetingId']!;
-                    return GroupEditExpressionsPage(
-                      groupId: int.parse(groupId),
-                      vnScenarioId: int.parse(greetingId),
-                    );
-                  }
-                ),
-                GoRoute(
-                  path: 'expressionsnude/:greetingId',
-                  builder: (context, state){
-                    final groupId = state.pathParameters['groupId']!;
-                    final greetingId = state.pathParameters['greetingId']!;
-                    return GroupEditExpressionsPage(
-                      groupId: int.parse(groupId),
-                      vnScenarioId: int.parse(greetingId),
-                      initialSheet: 2,
-                    );
-                  }
-                ),
               ],
             ),
             GoRoute(
@@ -171,6 +147,13 @@ GoRouter createRouter(){
               builder: (context, state) {
                 final characterId = state.pathParameters['characterId']!;
                 return EditPerfilPage(characterId: int.parse(characterId));
+              }
+            ),
+            GoRoute(
+              path: 'expressions',
+              builder: (context, state) {
+                final characterId = state.pathParameters['characterId']!;
+                return EditExpressionsPage(characterId: int.parse(characterId));
               }
             ),
             GoRoute(
@@ -214,23 +197,6 @@ GoRouter createRouter(){
                   builder: (context, state){
                     final greetingId = state.pathParameters['greetingId']!;
                     return EditCgScenesPage(vnScenarioId: int.parse(greetingId));
-                  }
-                ),
-                GoRoute(
-                  path: 'expressions/:greetingId',
-                  builder: (context, state){
-                    final greetingId = state.pathParameters['greetingId']!;
-                    return EditExpressionsPage(vnScenarioId: int.parse(greetingId));
-                  }
-                ),
-                GoRoute(
-                  path: 'expressionsnude/:greetingId',
-                  builder: (context, state){
-                    final greetingId = state.pathParameters['greetingId']!;
-                    return EditExpressionsPage(
-                      vnScenarioId: int.parse(greetingId),
-                      initialSheet: 2,
-                    );
                   }
                 ),
               ],
