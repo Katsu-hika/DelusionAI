@@ -1,0 +1,73 @@
+import 'package:chatia_proj/database/database.dart';
+import 'package:chatia_proj/models/vn_message.dart';
+import 'package:drift/drift.dart';
+import 'package:flutter/material.dart' show debugPrint;
+
+class MessageRepository {
+  final AppDatabase db = database;
+
+  /// Save a VN message on database
+  Future<int> sendVnMessage(VnMessage vnMessage) async {
+    late int messageId;
+    await db.transaction(() async {
+      messageId = await db.into(db.vnMessages).insert(vnMessage.toCompanion());
+
+      // Keep Chat.lastMessage current
+      await (db.update(db.chats)..where((c) => c.id.equals(vnMessage.chatId)))
+          .write(ChatsCompanion(lastMessage: Value(DateTime.now())));
+    });
+    return messageId;
+  }
+
+  /// Print all participants
+  Future debugAllParticipants() async{
+    // Executa o SQL bruto
+    final query = await db.customSelect('SELECT * FROM participants;').get();
+    for(var participant in query){
+      debugPrint("${participant.data}");
+    }
+  }
+
+  /// Print all chats
+  Future debugAllChats() async{
+    // Executa o SQL bruto
+    final query = await db.customSelect('SELECT * FROM chats;').get();
+    for(var chat in query){
+      debugPrint("${chat.data}");
+    }
+
+  }
+
+  Future<VnMessage?> getLastVnMessage(int chatId) async {
+    final messages = await (db.select(db.vnMessages)
+          ..where((m) => m.chatId.equals(chatId))
+          ..orderBy([
+            (m) => OrderingTerm.desc(m.timestamp),
+            (m) => OrderingTerm.desc(m.id),
+          ]))
+        .get();
+
+    if (messages.isEmpty) {
+      return null;
+    }
+
+    return messages.first;
+  }
+
+  Future<void> deleteLastVnMessage(int chatId) async {
+    final lastMessage = await getLastVnMessage(chatId);
+    if (lastMessage == null || lastMessage.id == null) {
+      return;
+    }
+
+    await (db.delete(db.vnMessages)
+          ..where((m) => m.id.equals(lastMessage.id!)))
+        .go();
+  }
+
+  Future<void> deleteMessage(int messageId) async {
+    await (db.delete(db.vnMessages)
+          ..where((m) => m.id.equals(messageId)))
+        .go();
+  }
+}
