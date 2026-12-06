@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:chatia_proj/core/expression_sheets.dart';
 import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/database/database.dart' show AppSetting;
@@ -35,9 +36,9 @@ export 'package:chatia_proj/models/vn_group_sentence.dart';
 /// Current sentences loaded for user. Normally the last message from the chatlog.
 class VnGroupDisplay{
   final List<VnGroupSentence> vnGroupSentences;
-  final List<bool> nude;
+  final List<int> sheets;
 
-  VnGroupDisplay({required this.vnGroupSentences, required this.nude});
+  VnGroupDisplay({required this.vnGroupSentences, required this.sheets});
 
   String getCharacterName(int index){
     return vnGroupSentences[index].name;
@@ -50,13 +51,13 @@ class VnGroupDisplay{
 
 //Notify value listenablebuilders when the user enable/disable nude.
 class GroupExpressionSettings{
-  final bool nudeCharacter0;
-  final bool nudeCharacter1;
+  final int sheetCharacter0;
+  final int sheetCharacter1;
 
-  GroupExpressionSettings({required this.nudeCharacter0, required this.nudeCharacter1});
+  GroupExpressionSettings({required this.sheetCharacter0, required this.sheetCharacter1});
 
-  GroupExpressionSettings copyWith({bool? nudeCharacter0, bool? nudeCharacter1}){
-    return GroupExpressionSettings(nudeCharacter0: nudeCharacter0 ?? this.nudeCharacter0, nudeCharacter1: nudeCharacter1 ?? this.nudeCharacter1);
+  GroupExpressionSettings copyWith({int? sheetCharacter0, int? sheetCharacter1}){
+    return GroupExpressionSettings(sheetCharacter0: sheetCharacter0 ?? this.sheetCharacter0, sheetCharacter1: sheetCharacter1 ?? this.sheetCharacter1);
   }
 }
 
@@ -110,7 +111,7 @@ class _VnGroupChatPageState extends State<VnGroupChatPage> {
   List<VnGroupSentence> _vnChatLog = List.empty(growable: true);
 
   //toggle expressions to nude or non nude sprites, notify the value listenable builders when changed.
-  ValueNotifier<GroupExpressionSettings> expressionsNotifier = ValueNotifier(GroupExpressionSettings(nudeCharacter0: false, nudeCharacter1: false));
+  ValueNotifier<GroupExpressionSettings> expressionsNotifier = ValueNotifier(GroupExpressionSettings(sheetCharacter0: 1, sheetCharacter1: 1));
 
   //notify listeners when AI response is ready. 
   //Null means there is no AI response being processed. 
@@ -122,12 +123,12 @@ class _VnGroupChatPageState extends State<VnGroupChatPage> {
   Size? screenSize;
 
   //The current VnSentences loaded in the chat. Normally the last message from chatlog is the currentVnSentences.
-  VnGroupDisplay currentVnSentences = VnGroupDisplay(vnGroupSentences: [], nude: [false, false]);
+  VnGroupDisplay currentVnSentences = VnGroupDisplay(vnGroupSentences: [], sheets: [1, 1]);
 
   //Backup from the last VnSentences loaded in the chat before the new AI response.
   //When the user uses rewind, the lastVnSentences will be the currentVnSentences.
   //This also happens when something goes wrong on the new AI response (e.g.: when it fails to output a valid json format).
-  VnGroupDisplay lastVnSentences = VnGroupDisplay(vnGroupSentences: [], nude: [false, false]);
+  VnGroupDisplay lastVnSentences = VnGroupDisplay(vnGroupSentences: [], sheets: [1, 1]);
 
 
   final vnChatBoxController = VnGroupChatBoxController();
@@ -139,6 +140,8 @@ class _VnGroupChatPageState extends State<VnGroupChatPage> {
   late List<Character> characters;
   late VnGroupChatLog chatlog;
   late List<GroupExpressionModel> expressions;
+  List<int> _availableSheetsCharacter0 = const [];
+  List<int> _availableSheetsCharacter1 = const [];
   late String? backgroundImgPath;
   late VnGroupCharacterSpriteController vnSpriteController;
 
@@ -293,6 +296,16 @@ EXAMPLE JSON OUTPUT:
     }
   }
 
+  List<int> _sheetsForCharacter(Character character) {
+    return expressions
+        .where((expression) => expression.characterId == character.id)
+        .map((expression) => expression.sheet)
+        .where((sheet) => sheet >= 1 && sheet <= kMaxExpressionSheets)
+        .toSet()
+        .toList()
+      ..sort();
+  }
+
   /// Create an individual chatlog for AI consumption. (Add main prompt + characters + user persona + chatlog if exists)
   List<OpenAIChatCompletionChoiceMessageModel> createOpenAIChatLog(String? guidelines, List<VnGroupMessage> vnMessages){
     // Initialize system prompt
@@ -421,11 +434,11 @@ EXAMPLE JSON OUTPUT:
           for(var sequence in sequenceList){
             if(sequence['name'] == characters[0].name){
               expression = expressions.where(
-                (e) => e.name == sequence['expression'] && e.nude == expressionsNotifier.value.nudeCharacter0 && e.characterId == characters[0].id).firstOrNull;
+                (e) => e.name == sequence['expression'] && e.sheet == expressionsNotifier.value.sheetCharacter0 && e.characterId == characters[0].id).firstOrNull;
             }
             else if(sequence['name'] == characters[1].name){
               expression = expressions.where(
-                (e) => e.name == sequence['expression'] && e.nude == expressionsNotifier.value.nudeCharacter1 && e.characterId == characters[1].id).firstOrNull;
+                (e) => e.name == sequence['expression'] && e.sheet == expressionsNotifier.value.sheetCharacter1 && e.characterId == characters[1].id).firstOrNull;
             }
 
             vnChatLog.add(
@@ -448,7 +461,7 @@ EXAMPLE JSON OUTPUT:
 
   /// Receives a message of a stringed json with every sentence from each character and convert into a list of sentences to be see by the user.
   VnGroupDisplay createVNSentencesFromMessage(String vnMessageContent){
-    VnGroupDisplay vnLastSentences = VnGroupDisplay(vnGroupSentences: List.empty(growable: true), nude: [expressionsNotifier.value.nudeCharacter0, expressionsNotifier.value.nudeCharacter1]);
+    VnGroupDisplay vnLastSentences = VnGroupDisplay(vnGroupSentences: List.empty(growable: true), sheets: [expressionsNotifier.value.sheetCharacter0, expressionsNotifier.value.sheetCharacter1]);
     final formattedContent = vnMessageContent
       .replaceAll("<USER>", userPersona.name)
       .replaceAll("{{user}}", userPersona.name);
@@ -464,10 +477,10 @@ EXAMPLE JSON OUTPUT:
         GroupExpressionModel? expression;
         if(sequence['expression'] != "none"){
           if(characters[0].name == sequence['name']){
-            expression = expressions.where((e) => e.name == sequence['expression'] && e.nude == expressionsNotifier.value.nudeCharacter0 && e.characterId == characters[0].id).firstOrNull;
+            expression = expressions.where((e) => e.name == sequence['expression'] && e.sheet == expressionsNotifier.value.sheetCharacter0 && e.characterId == characters[0].id).firstOrNull;
           }
           else if(characters[1].name == sequence['name']){
-            expression = expressions.where((e) => e.name == sequence['expression'] && e.nude == expressionsNotifier.value.nudeCharacter1 && e.characterId == characters[1].id).firstOrNull;
+            expression = expressions.where((e) => e.name == sequence['expression'] && e.sheet == expressionsNotifier.value.sheetCharacter1 && e.characterId == characters[1].id).firstOrNull;
           }
         }
         vnLastSentences.vnGroupSentences.add(
@@ -488,7 +501,7 @@ EXAMPLE JSON OUTPUT:
 
   /// Receives the message on OpenAIChatCompletion format and convert to VnGroupDisplay to be read for the user.
   VnGroupDisplay createVNSentencesFromOpenAIMessage(OpenAIChatCompletionModel openAIMessage){
-    VnGroupDisplay vnSentences = VnGroupDisplay(vnGroupSentences: List.empty(growable: true), nude: [expressionsNotifier.value.nudeCharacter0, expressionsNotifier.value.nudeCharacter1]);
+    VnGroupDisplay vnSentences = VnGroupDisplay(vnGroupSentences: List.empty(growable: true), sheets: [expressionsNotifier.value.sheetCharacter0, expressionsNotifier.value.sheetCharacter1]);
     
     String? jsonString = openAIMessage.choices[0].message.content?.first.text;
     if(jsonString != null){
@@ -502,10 +515,10 @@ EXAMPLE JSON OUTPUT:
           GroupExpressionModel? expression;
           if(sequence['expression'] != "none"){
             if(characters[0].name == sequence['name']){
-              expression = expressions.where((e) => e.name == sequence['expression'] && e.nude == expressionsNotifier.value.nudeCharacter0 && e.characterId == characters[0].id).firstOrNull;
+              expression = expressions.where((e) => e.name == sequence['expression'] && e.sheet == expressionsNotifier.value.sheetCharacter0 && e.characterId == characters[0].id).firstOrNull;
             }
             else if(characters[1].name == sequence['name']){
-              expression = expressions.where((e) => e.name == sequence['expression'] && e.nude == expressionsNotifier.value.nudeCharacter1 && e.characterId == characters[1].id).firstOrNull;
+              expression = expressions.where((e) => e.name == sequence['expression'] && e.sheet == expressionsNotifier.value.sheetCharacter1 && e.characterId == characters[1].id).firstOrNull;
             }
           }
           vnSentences.vnGroupSentences.add(
@@ -554,6 +567,21 @@ EXAMPLE JSON OUTPUT:
             userPersona = chatlog.characters.firstWhere((user) => user.isPersona == true);
             characters = chatlog.characters.where((char) => char.isPersona == false).toList();
             expressions = vnChatState!.expressions ?? [];
+            _availableSheetsCharacter0 = _sheetsForCharacter(characters[0]);
+            _availableSheetsCharacter1 = _sheetsForCharacter(characters[1]);
+            final int defaultSheet0 = _availableSheetsCharacter0.contains(1)
+                ? 1
+                : (_availableSheetsCharacter0.isNotEmpty ? _availableSheetsCharacter0.first : 1);
+            final int defaultSheet1 = _availableSheetsCharacter1.contains(1)
+                ? 1
+                : (_availableSheetsCharacter1.isNotEmpty ? _availableSheetsCharacter1.first : 1);
+            if (expressionsNotifier.value.sheetCharacter0 != defaultSheet0 ||
+                expressionsNotifier.value.sheetCharacter1 != defaultSheet1) {
+              expressionsNotifier.value = expressionsNotifier.value.copyWith(
+                sheetCharacter0: defaultSheet0,
+                sheetCharacter1: defaultSheet1,
+              );
+            }
             backgroundImgPath = vnChatState!.backgroundImgPath;
             _chatStyle = CustomTextStyle(
               baseTextColor: appSettings.chatBaseTextColor,
@@ -688,6 +716,56 @@ EXAMPLE JSON OUTPUT:
 
   /// Drawer menu with the chat options. The nude and thinking mode options
   /// are checkboxes: nude is unchecked by default, thinking mode checked.
+  Future<void> _pickGroupExpressionSheet(int characterIndex) async {
+    final List<int> sheets = characterIndex == 0
+        ? _availableSheetsCharacter0
+        : _availableSheetsCharacter1;
+    if (sheets.isEmpty) {
+      SnackbarService.showSnackbar("No expression sheets were uploaded for this character.");
+      return;
+    }
+    if (currentVnSentences.vnGroupSentences.isNotEmpty &&
+        currentVnSentences.vnGroupSentences.first.isPersona) {
+      SnackbarService.showSnackbar(
+        "Wait for the characters to finish replying before changing the expression sheet.",
+      );
+      return;
+    }
+
+    final int currentSheet = characterIndex == 0
+        ? expressionsNotifier.value.sheetCharacter0
+        : expressionsNotifier.value.sheetCharacter1;
+    final int? selected = await showDialog<int>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text("Expression Sheet - ${characters[characterIndex].name}"),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: sheets.map((int sheet) {
+                final bool isCurrent = sheet == currentSheet;
+                return ListTile(
+                  leading: Icon(isCurrent ? Icons.check_circle : Icons.layers_outlined),
+                  title: Text(expressionSheetLabel(sheet)),
+                  onTap: () => Navigator.pop(context, sheet),
+                );
+              }).toList(),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selected == null || selected == currentSheet) {
+      return;
+    }
+    expressionsNotifier.value = characterIndex == 0
+        ? expressionsNotifier.value.copyWith(sheetCharacter0: selected)
+        : expressionsNotifier.value.copyWith(sheetCharacter1: selected);
+  }
+
   Widget _buildDrawer(){
     return Drawer(
       child: SafeArea(
@@ -724,31 +802,37 @@ EXAMPLE JSON OUTPUT:
               builder: (context, value, _) {
                 return Column(
                   children: [
-                    CheckboxListTile(
-                      value: value.nudeCharacter0,
-                      title: Text('Toggle Nude from ${characters[0].name}'),
-                      secondary: const Icon(Icons.visibility_outlined),
-                      onChanged: (checked) {
-                        if(!currentVnSentences.vnGroupSentences.first.isPersona){
-                          expressionsNotifier.value = expressionsNotifier.value.copyWith(nudeCharacter0: checked ?? false);
-                        }
-                        else{
-                          SnackbarService.showSnackbar("Wait for the characters to finish replying before toggling nude.");
-                        }
-                      },
+                    ListTile(
+                      leading: const Icon(Icons.layers_outlined),
+                      title: Text("Expression Sheet - ${characters[0].name}"),
+                      subtitle: Text(
+                        _availableSheetsCharacter0.isNotEmpty
+                            ? expressionSheetLabel(value.sheetCharacter0)
+                            : "No sheets uploaded",
+                      ),
+                      enabled: _availableSheetsCharacter0.isNotEmpty,
+                      onTap: _availableSheetsCharacter0.isEmpty
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              _pickGroupExpressionSheet(0);
+                            },
                     ),
-                    CheckboxListTile(
-                      value: value.nudeCharacter1,
-                      title: Text('Toggle Nude from ${characters[1].name}'),
-                      secondary: const Icon(Icons.visibility_outlined),
-                      onChanged: (checked) {
-                        if(!currentVnSentences.vnGroupSentences.first.isPersona){
-                          expressionsNotifier.value = expressionsNotifier.value.copyWith(nudeCharacter1: checked ?? false);
-                        }
-                        else{
-                          SnackbarService.showSnackbar("Wait for the characters to finish replying before toggling nude.");
-                        }
-                      },
+                    ListTile(
+                      leading: const Icon(Icons.layers_outlined),
+                      title: Text("Expression Sheet - ${characters[1].name}"),
+                      subtitle: Text(
+                        _availableSheetsCharacter1.isNotEmpty
+                            ? expressionSheetLabel(value.sheetCharacter1)
+                            : "No sheets uploaded",
+                      ),
+                      enabled: _availableSheetsCharacter1.isNotEmpty,
+                      onTap: _availableSheetsCharacter1.isEmpty
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              _pickGroupExpressionSheet(1);
+                            },
                     ),
                   ],
                 );
@@ -859,7 +943,7 @@ EXAMPLE JSON OUTPUT:
             ValueListenableBuilder(
               valueListenable: expressionsNotifier, 
               builder: (context, value, _){
-                if(value.nudeCharacter0 != currentVnSentences.nude[0] || value.nudeCharacter1 != currentVnSentences.nude[1]){
+                if(value.sheetCharacter0 != currentVnSentences.sheets[0] || value.sheetCharacter1 != currentVnSentences.sheets[1]){
                   int index = vnSpriteController.currentIndex;
                   //Recria o chatlog e o display com as expressões nude ou non nude.
                   //O chatlog é reconstruído para que AMBOS os personagens carreguem
