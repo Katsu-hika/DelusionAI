@@ -167,7 +167,7 @@ class _ImportVnGreetingState extends State<ImportVnGreeting> {
 
   Future<void> _pickAndRead() async {
     try{
-      final result = await FilePicker.pickFiles(
+      final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['json'],
         withData: true, // loads bytes directly (works on all platforms)

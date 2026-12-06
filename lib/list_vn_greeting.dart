@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:chatia_proj/core/expression_sheet_import.dart';
+import 'package:chatia_proj/core/expression_sheets.dart';
 import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/materials/custom_text_button.dart';
@@ -87,10 +89,6 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
                             child: Text("Edit Character Expressions"),
                           ),
                           const PopupMenuItem<String>(
-                            value: 'edit expressions nude',
-                            child: Text("Edit Character Expressions NSFW"),
-                          ),
-                          const PopupMenuItem<String>(
                             value: 'delete visual novel',
                             child: Text("Delete Visual Novel Scenario", style: TextStyle(color: Colors.red),)
                           )
@@ -104,9 +102,6 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
                           }
                           if(value == 'edit expressions'){
                             return locator<GoRouter>().go("/characters/${widget.characterId}/visualnovelgreetings/expressions/${vnGreetings[index].id!}");
-                          }
-                          if(value == 'edit expressions nude'){
-                            return locator<GoRouter>().go("/characters/${widget.characterId}/visualnovelgreetings/expressionsnude/${vnGreetings[index].id!}");
                           }
                           if(value == 'delete visual novel'){
                             return confirmDelete(vnGreetings[index].id!);
@@ -252,7 +247,7 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
   }
 
   Future<dynamic> importVnScenario() async {
-    FilePickerResult? result = await FilePicker.pickFiles(
+    FilePickerResult? result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
       withData: true, // Crucial para plataformas web/mobile pegarem os bytes na memória
@@ -268,26 +263,32 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
 
       final tempDir = await getTemporaryDirectory();
 
-      late ArchiveFile backgroundArchiveFile;
-      late ArchiveFile greetingArchiveFile;
-      late ArchiveFile expressionsArchiveFile;
-      late ArchiveFile expressions18ArchiveFile;
+      ArchiveFile? backgroundArchiveFile;
+      ArchiveFile? greetingArchiveFile;
+      final Map<int, ArchiveFile> expressionArchives = <int, ArchiveFile>{};
 
       //itera cada arquivo
       for(var file in archive){
-        print(file.name.toLowerCase());
-        if ((file.isFile && file.name.toLowerCase() == 'background.png') || (file.isFile && file.name.toLowerCase() == 'background.jpg') || (file.isFile && file.name.toLowerCase() == 'background.jpeg') || (file.isFile && file.name.toLowerCase() == 'background.webp')) {
+        final String lowerName = file.name.toLowerCase();
+        if (file.isFile && (lowerName == 'background.png' || lowerName == 'background.jpg' || lowerName == 'background.jpeg' || lowerName == 'background.webp')) {
           backgroundArchiveFile = file;
         }
-        else if (file.isFile && file.name.toLowerCase().endsWith('.json')) {
+        else if (file.isFile && lowerName.endsWith('.json')) {
           greetingArchiveFile = file;
         }
-        else if(file.isFile && file.name.toLowerCase() == 'expressions.zip'){
-          expressionsArchiveFile = file;
+        else if (file.isFile && lowerName.endsWith('.zip')) {
+          final int? sheet = expressionSheetFromZipFileName(file.name);
+          if (sheet != null) {
+            expressionArchives[sheet] = file;
+          }
         }
-        else if(file.isFile && file.name.toLowerCase() == 'expressions +18.zip'){
-          expressions18ArchiveFile = file;
-        }
+      }
+
+      if (backgroundArchiveFile == null || greetingArchiveFile == null) {
+        SnackbarService.showSnackbar(
+          "The scenario package must contain a background image and a JSON greeting.",
+        );
+        return;
       }
 
       //começando pela background
@@ -322,127 +323,29 @@ class _ListVnGreetingPageState extends State<ListVnGreetingPage> {
       //salva no banco
       final int vnScenarioId = await locator<AlternateGreetingsRepository>().saveVisualNovelGreeting(vnGreeting);
 
-      //agora as expressões
-      // 3. Obtém os bytes do ZIP interno E decodifica ele
-      final expressionsZipBytes = expressionsArchiveFile.content as List<int>;
-      final unzipExpressions = ZipDecoder().decodeBytes(expressionsZipBytes);
-      
-
-      // Lista temporária para armazenar os arquivos criados
-      List<File?> listaDeArquivos = [null, null, null, null, null, null, null];
-      final List<String> expressionNames = ["neutral", "happy", "sad", "angry", "surprised", "flustered", "smug"];
-      final List<String> expressionMeanings = [
-        "(Calm, standard, attentive)",
-        "(Smiling, joyful, amused, grateful)",
-        "(Disappointed, grieving, pained, remorseful)",
-        "(Annoyed, furious, disgusted, defensive)",
-        "(Shocked, wide-eyed, realizing something, curious)",
-        "(Embarrassed, nervous, blushing, shy)",
-        "(Confident, teasing, prideful, knowing)"
-      ];
-
-      // 4. Itera sobre o ZIP filtrando os PNGs (limite máximo de 7)
-      for (final file in unzipExpressions) {
-        // Verifica se é um arquivo válido e se termina com .png
-        if (file.isFile && file.name.toLowerCase().endsWith('.png')) {
-          for(int i = 0; i < expressionNames.length; i++){
-            if(p.basenameWithoutExtension(file.name).toLowerCase() == expressionNames[i]){
-              // Pega os bytes brutos do arquivo extraído
-              final List<int> data = file.content as List<int>;
-          
-              // Define o caminho onde o arquivo será gravado temporariamente
-              // p.basename garante que pegamos só o nome do arquivo, ignorando subpastas do ZIP
-              final nomeArquivo = p.basename(file.name);
-              final caminhoFinal = '${tempDir.path}/$nomeArquivo';
-              
-              // 5. Cria o arquivo físico no disco e escreve os bytes nele
-              File arquivoFisico = File(caminhoFinal);
-              await arquivoFisico.writeAsBytes(data);
-              
-              // Adiciona na nossa lista local
-              listaDeArquivos[i] = arquivoFisico;
-              //só remove o nome da lista de reacts se for ocupada          
-            }
-          }
-        }
-      }
-      List<ExpressionModel> expressions = List.empty(growable: true);
-
-      for(int i = 0; i < listaDeArquivos.length; i++){
-        if(listaDeArquivos[i]?.path == null || listaDeArquivos[i]?.path == ""){
-          continue; //ignora e passa para o próximo
-        }
-      
-        String? fotoPathFinal;
-
-        fotoPathFinal = await savePhotoFile(listaDeArquivos[i]!);
-        expressions.add(
-          ExpressionModel(
-            name: expressionNames[i],
-            meaning: expressionMeanings[i],
-            vnScenarioId: vnScenarioId,
-            expressionImgPath: fotoPathFinal,
-            nude: false,
-          )
+      // Importa todas as expression sheets presentes no pacote. As sheets são
+      // opcionais, então pacotes antigos (expressions.zip / expressions +18.zip)
+      // e novos (expressions sheet 3.zip ... 10) funcionam do mesmo jeito.
+      final List<MapEntry<int, ArchiveFile>> sheetEntries =
+          expressionArchives.entries.toList()
+            ..sort((a, b) => a.key.compareTo(b.key));
+      for (final MapEntry<int, ArchiveFile> entry in sheetEntries) {
+        final List<File?> files = await extractExpressionSheetFiles(
+          zipBytes: entry.value.content as List<int>,
+          tempDir: tempDir,
+          sheet: entry.key,
         );
-      }
-      await locator<AlternateGreetingsRepository>().updateVnExpressionsSimple(vnScenarioId, expressions, false);
-
-      //agora faça a mesma com a expressions +18
-      // 3. Obtém os bytes do ZIP interno E decodifica ele
-      final expressions18ZipBytes = expressions18ArchiveFile.content as List<int>;
-      final unzipExpressions18 = ZipDecoder().decodeBytes(expressions18ZipBytes);
-      
-
-      // Lista temporária para armazenar os arquivos criados
-      List<File?> listaDeArquivos18 = [null, null, null, null, null, null, null];
-
-      // 4. Itera sobre o ZIP filtrando os PNGs (limite máximo de 7)
-      for (final file18 in unzipExpressions18) {
-        // Verifica se é um arquivo válido e se termina com .png
-        if (file18.isFile && file18.name.toLowerCase().endsWith('.png')) {
-          for(int i = 0; i < expressionNames.length; i++){
-            if(p.basenameWithoutExtension(file18.name).toLowerCase() == expressionNames[i]){
-              // Pega os bytes brutos do arquivo extraído
-              final List<int> data18 = file18.content as List<int>;
-          
-              // Define o caminho onde o arquivo será gravado temporariamente
-              // p.basename garante que pegamos só o nome do arquivo, ignorando subpastas do ZIP
-              final nomeArquivo18 = p.basename(file18.name);
-              final caminhoFinal18 = '${tempDir.path}/$nomeArquivo18';
-              
-              // 5. Cria o arquivo físico no disco e escreve os bytes nele
-              File arquivoFisico18 = File(caminhoFinal18);
-              await arquivoFisico18.writeAsBytes(data18);
-              
-              // Adiciona na nossa lista local
-              listaDeArquivos18[i] = arquivoFisico18;
-              //só remove o nome da lista de reacts se for ocupada          
-            }
-          }
-        }
-      }
-      List<ExpressionModel> expressions18 = List.empty(growable: true);
-
-      for(int i = 0; i < listaDeArquivos18.length; i++){
-        if(listaDeArquivos18[i]?.path == null || listaDeArquivos18[i]?.path == ""){
-          continue; //ignora e passa para o próximo
-        }
-      
-        String? fotoPathFinal;
-
-        fotoPathFinal = await savePhotoFile(listaDeArquivos18[i]!);
-        expressions18.add(
-          ExpressionModel(
-            name: expressionNames[i],
-            meaning: expressionMeanings[i],
-            vnScenarioId: vnScenarioId,
-            expressionImgPath: fotoPathFinal,
-            nude: true,
-          )
+        final List<ExpressionModel> expressions = await buildExpressionModels(
+          files: files,
+          vnScenarioId: vnScenarioId,
+          sheet: entry.key,
         );
+        if (expressions.isEmpty) {
+          continue;
+        }
+        await locator<AlternateGreetingsRepository>()
+            .updateVnExpressionsSimple(vnScenarioId, expressions, entry.key);
       }
-      await locator<AlternateGreetingsRepository>().updateVnExpressionsSimple(vnScenarioId, expressions18, true);
       SnackbarService.showSnackbar("Scenario Imported");
     }
 

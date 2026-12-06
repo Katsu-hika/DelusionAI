@@ -7,9 +7,23 @@ class ExpressionModel{
   final String meaning;
   final int vnScenarioId;
   final String expressionImgPath;
+
+  /// Optional expression sheet this image belongs to (1 to 10).
+  final int sheet;
+
+  /// Legacy compatibility flag. The sheet is the source of truth; sheet 2 is
+  /// the old NSFW set.
   final bool nude;
 
-  ExpressionModel({this.id, required this.name, required this.meaning, required this.vnScenarioId, required this.expressionImgPath, required this.nude});
+  ExpressionModel({
+    this.id,
+    required this.name,
+    required this.meaning,
+    required this.vnScenarioId,
+    required this.expressionImgPath,
+    required this.sheet,
+    bool? nude,
+  }) : nude = nude ?? (sheet == 2);
 }
 
 extension ExpressionExtension on ExpressionModel{
@@ -20,7 +34,10 @@ extension ExpressionExtension on ExpressionModel{
       meaning: Value(meaning),
       vnScenarioId: Value(vnScenarioId),
       expressionImgPath: Value(expressionImgPath),
-      nude: Value(nude),
+      // Legacy column kept in sync so older versions/group scenarios still see
+      // the standard and NSFW sets the same way.
+      nude: Value(sheet == 2),
+      sheet: Value(sheet),
     );
   }
 }

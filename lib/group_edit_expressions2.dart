@@ -128,7 +128,8 @@ class _GroupEditExpressionsNudePageState extends State<GroupEditExpressionsNudeP
   List<ExpressionModel> _orderedExpressions(List<ExpressionModel> expressions) {
     final byName = <String, ExpressionModel>{};
     for (final expression in expressions) {
-      if (expression.nude) {
+      // Group scenarios keep using the NSFW set (sheet 2).
+      if (expression.sheet == 2) {
         byName[expression.name] = expression;
       }
     }
@@ -192,7 +193,8 @@ class _GroupEditExpressionsNudePageState extends State<GroupEditExpressionsNudeP
   ) {
     final result = <GroupExpressionModel>[];
     for (final expression in expressions) {
-      if (!expression.nude) {
+      // Group scenarios keep using the NSFW set (sheet 2).
+      if (expression.sheet != 2) {
         continue;
       }
       result.add(

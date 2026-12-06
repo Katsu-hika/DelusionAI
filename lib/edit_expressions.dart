@@ -1,7 +1,8 @@
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:chatia_proj/core/constants.dart';
+import 'package:chatia_proj/core/expression_sheet_import.dart';
+import 'package:chatia_proj/core/expression_sheets.dart';
 import 'package:chatia_proj/core/locator.dart';
 import 'package:chatia_proj/core/snackbar_service.dart';
 import 'package:chatia_proj/materials/custom_text_button.dart';
@@ -10,83 +11,193 @@ import 'package:chatia_proj/materials/future_button.dart';
 import 'package:chatia_proj/materials/future_icon_button.dart';
 import 'package:chatia_proj/models/expression.dart';
 import 'package:chatia_proj/repository/alternate_greetings_repository.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
-import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 class EditExpressionsPage extends StatefulWidget {
   final int vnScenarioId;
-  const EditExpressionsPage({required this.vnScenarioId, super.key});
+  final int initialSheet;
+
+  const EditExpressionsPage({
+    required this.vnScenarioId,
+    this.initialSheet = 1,
+    super.key,
+  });
 
   @override
   State<EditExpressionsPage> createState() => _EditExpressionsPageState();
 }
 
 class _EditExpressionsPageState extends State<EditExpressionsPage> {
-  final ValueNotifier<List<File?>> _expressionImg = ValueNotifier([]);
   late Future<List<ExpressionModel>> futureExpressions;
-  final List<String> expressionNames = ["neutral", "happy", "sad", "angry", "surprised", "flustered", "smug"];
-  final List<String> expressionMeanings = [
-    "(Calm, standard, attentive)",
-    "(Smiling, joyful, amused, grateful)",
-    "(Disappointed, grieving, pained, remorseful)",
-    "(Annoyed, furious, disgusted, defensive)",
-    "(Shocked, wide-eyed, realizing something, curious)",
-    "(Embarrassed, nervous, blushing, shy)",
-    "(Confident, teasing, prideful, knowing)"
-  ];
-  bool isExpressionsLoaded = false;
-  bool hasExpressions = false;
+  late int _selectedSheet;
 
+  final Map<int, List<File?>> _sheetImages = {
+    for (int sheet = 1; sheet <= kMaxExpressionSheets; sheet++)
+      sheet: List<File?>.filled(kExpressionNames.length, null),
+  };
+  final Set<int> _dirtySheets = <int>{};
+  bool _isLoaded = false;
 
   @override
   void initState() {
     super.initState();
-    futureExpressions = locator<AlternateGreetingsRepository>().getExpressions(widget.vnScenarioId);
-  }
-
-  @override
-  void dispose(){
-    _expressionImg.dispose();
-    super.dispose();
-  }
-
-  //0 - neutral
-  //1 - happy
-  //2 - sad
-  //3 - angry
-  //4 -surprised
-  //5- flustered
-  //6 - smug
-
-  void atualizarLista(int index, File? newValue){
-    List<File?> novaLista = [..._expressionImg.value];
-    novaLista[index] = newValue;
-    _expressionImg.value = novaLista; 
+    _selectedSheet = widget.initialSheet < 1
+        ? 1
+        : widget.initialSheet > kMaxExpressionSheets
+            ? kMaxExpressionSheets
+            : widget.initialSheet;
+    futureExpressions = locator<AlternateGreetingsRepository>()
+        .getExpressions(widget.vnScenarioId);
   }
 
   void _loadExpressions(List<ExpressionModel> expressions) {
-    List<File?> novaLista = [null, null, null, null, null, null, null];
-    if(expressions.isNotEmpty){
-      for(int i = 0; i < expressions.length; i++){
-        for(int j = 0; j < expressionNames.length; j++){
-          if(expressions[i].name == expressionNames[j] && expressions[i].nude == false){
-            hasExpressions = true;
-            novaLista[j] = File(expressions[i].expressionImgPath);
-          }
-        }
+    for (final ExpressionModel expression in expressions) {
+      if (expression.sheet < 1 || expression.sheet > kMaxExpressionSheets) {
+        continue;
       }
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if(hasExpressions){
-          _expressionImg.value = novaLista;
-        }
-      });
+      final int index = kExpressionNames.indexOf(expression.name);
+      if (index < 0) {
+        continue;
+      }
+      final List<File?> slot = _sheetImages[expression.sheet]!;
+      if (slot[index] == null) {
+        slot[index] = File(expression.expressionImgPath);
+      }
     }
-    isExpressionsLoaded = true;
+    _isLoaded = true;
+  }
+
+  Future<void> _uploadZipForSelectedSheet() async {
+    final int sheet = _selectedSheet;
+    final FilePickerResult? result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+      withData: true,
+    );
+
+    if (result == null ||
+        result.files.isEmpty ||
+        result.files.first.bytes == null) {
+      return;
+    }
+
+    try {
+      final Directory tempDir = await getTemporaryDirectory();
+      final List<File?> files = await extractExpressionSheetFiles(
+        zipBytes: result.files.first.bytes!,
+        tempDir: tempDir,
+        sheet: sheet,
+      );
+
+      if (!files.any((File? file) => file != null)) {
+        SnackbarService.showSnackbar(
+          'No valid expression PNGs were found in the zip file.',
+        );
+        return;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _sheetImages[sheet] = files;
+        _dirtySheets.add(sheet);
+      });
+    } catch (e) {
+      SnackbarService.showSnackbar('Could not read the expression zip: $e');
+    }
+  }
+
+  Future<void> _saveDirtySheets() async {
+    if (_dirtySheets.isEmpty) {
+      SnackbarService.showSnackbar('There are no changes to save.');
+      return;
+    }
+
+    final List<int> sheets = _dirtySheets.toList()..sort();
+    try {
+      for (final int sheet in sheets) {
+        final List<File?> files = _sheetImages[sheet]!;
+        if (!files.any((File? file) => file != null)) {
+          continue;
+        }
+
+        final List<ExpressionModel> expressions = await buildExpressionModels(
+          files: files,
+          vnScenarioId: widget.vnScenarioId,
+          sheet: sheet,
+        );
+        await locator<AlternateGreetingsRepository>()
+            .updateVnExpressionsSimple(widget.vnScenarioId, expressions, sheet);
+
+        // Keep pointing at the permanent files instead of the temporary ones.
+        final Map<int, File> savedFiles = <int, File>{
+          for (final ExpressionModel expression in expressions)
+            kExpressionNames.indexOf(expression.name):
+                File(expression.expressionImgPath),
+        };
+        _sheetImages[sheet] = List<File?>.generate(
+          kExpressionNames.length,
+          (int index) => savedFiles[index],
+        );
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _dirtySheets.clear();
+      });
+      SnackbarService.showSnackbar('Expressions have been saved.');
+    } catch (e) {
+      SnackbarService.showSnackbar(e.toString());
+    }
+  }
+
+  Future<void> _confirmDeleteSelectedSheet() async {
+    final int sheet = _selectedSheet;
+    final bool? deleted = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text('Delete ${expressionSheetLabel(sheet)}'),
+          content: Text(
+            'Are you sure you want to delete ${expressionSheetLabel(sheet)}? '
+            'This action cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (deleted != true) {
+      return;
+    }
+
+    try {
+      await locator<AlternateGreetingsRepository>()
+          .deleteVnExpressions(widget.vnScenarioId, sheet);
+      if (!mounted) return;
+      setState(() {
+        _sheetImages[sheet] = List<File?>.filled(kExpressionNames.length, null);
+        _dirtySheets.remove(sheet);
+      });
+      SnackbarService.showSnackbar('${expressionSheetLabel(sheet)} deleted.');
+    } catch (e) {
+      SnackbarService.showSnackbar(
+        'An error occurred while deleting the expression sheet: $e',
+      );
+    }
   }
 
   @override
@@ -94,320 +205,182 @@ class _EditExpressionsPageState extends State<EditExpressionsPage> {
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
-        // Botão para voltar do appbar cancela automaticamente a imagem não salva, pois destrói o estado. Sem preocupação.
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          title: const Text("Edit Expressions"),
+          title: const Text('Edit Expressions'),
           centerTitle: true,
           actions: [
-            ValueListenableBuilder(
-              valueListenable: _expressionImg, 
-              builder:(context, expressionList, child) {
-                return FutureTextButton(
-                  onPressed: expressionList.isEmpty ? null : () async{
-                    try{
-                      await _saveExpressions();
-                      return SnackbarService.showSnackbar("Expressions have been saved.");
-                    }
-                    catch (e){
-                      return SnackbarService.showSnackbar(e.toString());
-                    }
-                  },
-                  child: const Text("Save", style: TextStyle(fontSize: 18)),
-                );
-              },
-            )
+            FutureTextButton(
+              onPressed: _isLoaded && _dirtySheets.isNotEmpty
+                  ? _saveDirtySheets
+                  : null,
+              child: const Text('Save', style: TextStyle(fontSize: 18)),
+            ),
           ],
         ),
         extendBodyBehindAppBar: true,
-        body: FutureBuilder(
+        body: FutureBuilder<List<ExpressionModel>>(
           future: futureExpressions,
           builder: (context, snapshot) {
-            if(snapshot.connectionState == ConnectionState.waiting){
+            if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
-            if(snapshot.hasError){
+            if (snapshot.hasError) {
               return ErrorPage(errorException: snapshot.error);
             }
 
             final List<ExpressionModel> expressions = snapshot.data ?? [];
-
-            if (!isExpressionsLoaded) {
+            if (!_isLoaded) {
               _loadExpressions(expressions);
             }
 
-            return Stack(
-              children: [ 
-                SafeArea(
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: ValueListenableBuilder(
-                            valueListenable: _expressionImg, 
-                            builder: (context, expressionImg, _){
-                              print("passou aqui com valor ${expressionImg.length}");
-                              if(expressionImg.isEmpty){
-                                return Column(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    FutureIconButton(
-                                      onPressed: () async => fazerUploadEParserZip(),
-                                      icon: const Icon(Icons.upload, size: 100,)
-                                    ),
-                                    const Text(
-'''Upload a zip file containing your character's expressions.
-Valid expressions are:
-
-neutral, happy, flustered, surprised, sad, smug, angry
-
-Keep the expressions in PNG format; the filenames must match the listed expressions exactly.''',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(height: 1.5, fontSize: 15),
-                                    ),
-                                  ],
+            return SafeArea(
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          labelText: 'Expression Sheet',
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            value: _selectedSheet,
+                            isExpanded: true,
+                            items: List<DropdownMenuItem<int>>.generate(
+                              kMaxExpressionSheets,
+                              (int index) {
+                                final int sheet = index + 1;
+                                final bool hasImages = _sheetImages[sheet]!
+                                    .any((File? file) => file != null);
+                                final bool isDirty =
+                                    _dirtySheets.contains(sheet);
+                                return DropdownMenuItem<int>(
+                                  value: sheet,
+                                  child: Text(
+                                    '${expressionSheetLabel(sheet)}'
+                                    '${hasImages ? '' : ' (empty)'}'
+                                    '${isDirty ? ' *' : ''}',
+                                  ),
                                 );
-                              }
-                              else{
-                                return GridView.count(
-                                  crossAxisCount: 2,
-                                  childAspectRatio: 1.0,
-                                  mainAxisSpacing: 10,
-                                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                                  children: List.generate(7, (index) {
-                                    return Column(
-                                      children: [
-                                        Container(
-                                          width: gcPhotoWidth.toDouble(),
-                                          height: gcPhotoHeight.toDouble(),
-                                          decoration: BoxDecoration(
-                                            border: Border.all(width: 1.5, color: Theme.of(context).colorScheme.outline),
-                                            image: expressionImg[index] != null
-                                              ? DecorationImage(image: FileImage(expressionImg[index]!), fit: BoxFit.cover)
-                                              : null,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 10),
-                                        Text(expressionNames[index]),
-                                      ],
-                                    );
-                                  }),
-                                );
-                              }
-                            }
+                              },
+                            ),
+                            onChanged: (int? sheet) {
+                              if (sheet == null) return;
+                              setState(() {
+                                _selectedSheet = sheet;
+                              });
+                            },
                           ),
                         ),
-                        ValueListenableBuilder(
-                          valueListenable: _expressionImg, 
-                          builder:(context, expressionList, child) {
-                            if(expressionList.isEmpty){
-                              return const SizedBox.shrink();
-                            }
-                            else{
-                              return FutureButton(
-                                width: double.infinity,
-                                onPressed: _expressionImg.value.isEmpty ? null : () async {
-                                  final bool decision = await confirmDelete();
-                                  if(decision == true){
-                                    //deleta os arquivos dentro do dispositivo
-                                    //DEPRECATED, isso já é feito no repositório ao deletar as vnexpresions do banco
-                                    /*for(var expressionImg in _expressionImg.value){
-                                      if(expressionImg != null){
-                                        await deleteOldPhotoFile(expressionImg.path);
-                                      }
-                                    }*/
-                                    //limpa a array que guarda as expressions
-                                    _expressionImg.value = [];
-                                    hasExpressions = false;
-                                  }
-                                },
-                                child: const Text("Delete Expressions", style: TextStyle(fontSize: 18)),
-                              );
-                            }
-                          },
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    Expanded(child: _buildSelectedSheet()),
+                  ],
                 ),
-              ]
+              ),
             );
-          }
+          },
         ),
       ),
     );
   }
-  
-  Future<void> _saveExpressions() async {
 
-    //TODO excluir as antigas expressões
-    if(_expressionImg.value.isEmpty){
-      throw Exception("Fill at least one field.");
-    }
-    final List<ExpressionModel> expressions = [];
-    for(int i = 0; i < _expressionImg.value.length; i++){
-      if(_expressionImg.value[i]?.path == null || _expressionImg.value[i]?.path == ""){
-        continue; //ignora e passa para o próximo
-      }
-      
-      String? fotoPathFinal;
-      fotoPathFinal = await savePhotoFile(_expressionImg.value[i]!);
-      expressions.add(
-        ExpressionModel(
-          name: expressionNames[i],
-          meaning: expressionMeanings[i],
-          vnScenarioId: widget.vnScenarioId,
-          expressionImgPath: fotoPathFinal,
-          nude: false,
-        )
+  Widget _buildSelectedSheet() {
+    final int sheet = _selectedSheet;
+    final List<File?> images = _sheetImages[sheet]!;
+    final bool hasImages = images.any((File? file) => file != null);
+
+    if (!hasImages) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          FutureIconButton(
+            onPressed: _uploadZipForSelectedSheet,
+            icon: const Icon(Icons.upload, size: 100),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              '''Upload a zip file containing ${expressionSheetLabel(sheet)}.
+Valid expressions are:
+
+${kExpressionNames.join(', ')}
+
+Keep the expressions in PNG format; the filenames must match the listed expressions exactly.''',
+              textAlign: TextAlign.center,
+              style: const TextStyle(height: 1.5, fontSize: 15),
+            ),
+          ),
+        ],
       );
     }
-    await locator<AlternateGreetingsRepository>().updateVnExpressionsSimple(widget.vnScenarioId, expressions, false);
-  }
 
-  Future<String> savePhotoFile(File newPhotoFile) async {
-    final directory = await getApplicationDocumentsDirectory();
-    final String fileName = "${DateTime.now().millisecondsSinceEpoch.toString()}.jpg";
-    final pathFinal = p.join(directory.path, fileName);
-    //1. Salva a nova imagem
-    await newPhotoFile.copy(pathFinal);
-    return pathFinal;
-  }
-
-  //desnecessário, deletevnexpressions já faz isso no repositório.
-  /*Future<void> deleteOldPhotoFile(String oldPhotoPath) async {
-    final oldFile = File(oldPhotoPath);
-    if (await oldFile.exists()) {
-      //deleta a antiga imagem
-      await oldFile.delete();
-    }
-  }*/
-
-  void listarConteudoZip(Uint8List zipBytes) {
-    // 1. Decodifica os bytes do arquivo ZIP
-    final archive = ZipDecoder().decodeBytes(zipBytes);
-
-    print('--- Conteúdo do Arquivo ZIP ---');
-
-    // 2. Itera por todos os arquivos e pastas dentro do arquivo
-    for (final file in archive) {
-      final nomeItem = file.name;
-
-      if (file.isFile) {
-        print('📄 Arquivo: $nomeItem (Tamanho: ${file.size} bytes)');
-      } else {
-        // No formato ZIP, diretórios geralmente terminam com '/'
-        print('📁 Diretório: $nomeItem');
-      }
-    }
-    
-    print('--------------------------------');
-  }
-
-  Future<void> fazerUploadEParserZip() async {
-    // Abre o seletor de arquivos filtrando por arquivos .zip
-    FilePickerResult? result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['zip'],
-      withData: true, // Crucial para plataformas web/mobile pegarem os bytes na memória
+    return Column(
+      children: [
+        Expanded(
+          child: GridView.count(
+            crossAxisCount: 2,
+            childAspectRatio: 1.0,
+            mainAxisSpacing: 10,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            children: List<Widget>.generate(kExpressionNames.length, (int index) {
+              final File? file = images[index];
+              return Column(
+                children: [
+                  Container(
+                    width: gcPhotoWidth,
+                    height: gcPhotoHeight,
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        width: 1.5,
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                      image: file != null
+                          ? DecorationImage(
+                              image: FileImage(file),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
+                    ),
+                    child: file == null
+                        ? const Center(
+                            child: Icon(Icons.image_not_supported_outlined),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(kExpressionNames[index]),
+                ],
+              );
+            }),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: Column(
+            children: [
+              FutureButton(
+                width: double.infinity,
+                leadingIcon: const Icon(Icons.upload),
+                onPressed: _uploadZipForSelectedSheet,
+                child: Text('Replace ${expressionSheetLabel(sheet)}'),
+              ),
+              const SizedBox(height: 8),
+              FutureButton(
+                width: double.infinity,
+                onPressed: _confirmDeleteSelectedSheet,
+                child: Text('Delete ${expressionSheetLabel(sheet)}'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
-
-    if (result != null && result.files.first.bytes != null) {
-      Uint8List fileBytes = result.files.first.bytes!;
-      
-      // Chama a função que destrincha o ZIP
-      //listarConteudoZip(fileBytes);
-      processarEGravarPngs(fileBytes);
-    } else {
-      print('Nenhum arquivo selecionado ou falha ao ler bytes.');
-    }
   }
-
-  Future<void> processarEGravarPngs(Uint8List zipBytes) async {
-    try {
-      // 2. Decodifica o arquivo ZIP
-      final archive = ZipDecoder().decodeBytes(zipBytes);
-      
-      // Lista temporária para armazenar os arquivos criados
-      List<File?> listaDeArquivos = [null, null, null, null, null, null, null];
-      
-      // 3. Pega o diretório temporário do sistema operacional
-      final tempDir = await getTemporaryDirectory();
-
-      // 4. Itera sobre o ZIP filtrando os PNGs (limite máximo de 7)
-      for (final file in archive) {
-        // Verifica se é um arquivo válido e se termina com .png
-        if (file.isFile && file.name.toLowerCase().endsWith('.png')) {
-          for(int i = 0; i < expressionNames.length; i++){
-            if(p.basenameWithoutExtension(file.name).toLowerCase() == expressionNames[i]){
-              // Pega os bytes brutos do arquivo extraído
-              final List<int> data = file.content as List<int>;
-          
-              // Define o caminho onde o arquivo será gravado temporariamente
-              // p.basename garante que pegamos só o nome do arquivo, ignorando subpastas do ZIP
-              final nomeArquivo = p.basename(file.name);
-              final caminhoFinal = '${tempDir.path}/$nomeArquivo';
-              
-              // 5. Cria o arquivo físico no disco e escreve os bytes nele
-              File arquivoFisico = File(caminhoFinal);
-              await arquivoFisico.writeAsBytes(data);
-              
-              // Adiciona na nossa lista local
-              listaDeArquivos[i] = arquivoFisico;
-              //só remove o nome da lista de reacts se for ocupada          
-            }
-          }
-        }
-      }
-
-      // 6. Atualiza o ValueNotifier com a nova lista
-      // Nota: Como mudamos a referência da lista, o ValueNotifier vai notificar a UI instantaneamente.
-
-      _expressionImg.value = listaDeArquivos;
-      hasExpressions = true;
-      print('Sucesso! ${listaDeArquivos.length} imagens PNG foram carregadas.');
-
-    } catch (e) {
-      print('Erro ao processar o arquivo ZIP: $e');
-    }
-  }
-
-  Future<bool> confirmDelete() async{
-    final bool? deleted = await showDialog(
-      context: context, builder: (context) {
-        return AlertDialog(
-          title: const Text('Confirm deletion'),
-          content: const Text('Are you sure you want to delete all expressions? This action cannot be undone.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () async{
-                try{
-                  await locator<AlternateGreetingsRepository>().deleteVnExpressions(widget.vnScenarioId, false);
-                  SnackbarService.showSnackbar("Expressions deleted.");
-                  locator<GoRouter>().pop(true);
-                } 
-                catch (e) {
-                  SnackbarService.showSnackbar("An error occurred while deleting expressions.");
-                  debugPrint("ocorreu um erro ao excluir as expressões: $e");
-                  locator<GoRouter>().pop(false);
-                }
-              },
-              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      }
-    );
-    return deleted ?? false;
-  }
-
 }

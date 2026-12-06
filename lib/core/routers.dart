@@ -9,7 +9,6 @@ import 'package:chatia_proj/create_vn_chat.dart';
 import 'package:chatia_proj/create_vn_greeting.dart';
 import 'package:chatia_proj/duplicate_expression.dart';
 import 'package:chatia_proj/edit_expressions.dart';
-import 'package:chatia_proj/edit_expressions2.dart';
 import 'package:chatia_proj/edit_persona.dart';
 import 'package:chatia_proj/edit_vn_background.dart';
 import 'package:chatia_proj/edit_vn_greeting.dart';
@@ -220,7 +219,10 @@ GoRouter createRouter(){
                   path: 'expressionsnude/:greetingId',
                   builder: (context, state){
                     final greetingId = state.pathParameters['greetingId']!;
-                    return EditExpressionsPage2(vnScenarioId: int.parse(greetingId));
+                    return EditExpressionsPage(
+                      vnScenarioId: int.parse(greetingId),
+                      initialSheet: 2,
+                    );
                   }
                 ),
               ],

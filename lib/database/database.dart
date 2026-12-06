@@ -111,6 +111,7 @@ class Expressions extends Table {
   TextColumn get meaning => text()();
   IntColumn get vnScenarioId => integer().named('vn_scenario_id').references(VisualNovelScenarios, #id, onDelete: KeyAction.cascade)();
   BoolColumn get nude => boolean().named('nude').withDefault(const Constant(false))();
+  IntColumn get sheet => integer().named('sheet').withDefault(const Constant(1))();
   TextColumn get expressionImgPath => text()();
 }
 
@@ -124,6 +125,7 @@ class GroupExpressions extends Table {
   IntColumn get vnScenarioId => integer().named('vn_scenario_id').references(GroupVisualNovelScenarios, #id, onDelete: KeyAction.cascade)();
   IntColumn get characterId => integer().named('character_id').references(Characters, #id, onDelete: KeyAction.cascade)();
   BoolColumn get nude => boolean().named('nude').withDefault(const Constant(false))();
+  IntColumn get sheet => integer().named('sheet').withDefault(const Constant(1))();
   TextColumn get expressionImgPath => text()();
 }
 
@@ -211,7 +213,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 9;
 
 
   //dart run build_runner build
@@ -238,10 +240,10 @@ class AppDatabase extends _$AppDatabase {
         debugPrint('$from $to');
         if (from < to) {
           print("updating database");
-          m.createTable(groups);
-          m.createTable(groupVisualNovelScenarios);
-          m.createTable(groupExpressions);
-          m.createTable(vnGroupMessages);
+          await m.createTable(groups);
+          await m.createTable(groupVisualNovelScenarios);
+          await m.createTable(groupExpressions);
+          await m.createTable(vnGroupMessages);
           await addColumnIfNotExists(m, chats, chats.groupId);
           await addColumnIfNotExists(m, appSettings, appSettings.deepseekApiKey);
           await addColumnIfNotExists(m, appSettings, appSettings.deepseekModelId);
@@ -250,6 +252,27 @@ class AppDatabase extends _$AppDatabase {
           await addColumnIfNotExists(m, appSettings, appSettings.customApiUrl);
           await addColumnIfNotExists(m, appSettings, appSettings.customApiKey);
           await addColumnIfNotExists(m, appSettings, appSettings.customModelId);
+          if (from < 8) {
+            // Expression sheets: the legacy standard set becomes sheet 1 and
+            // the legacy NSFW set becomes sheet 2.
+            await addColumnIfNotExists(m, expressions, expressions.sheet);
+            // New rows already default to sheet 1; only the old NSFW rows need
+            // to be moved to sheet 2.
+            await customStatement(
+              'UPDATE expressions SET sheet = 2 WHERE nude = 1',
+            );
+          }
+          if (from < 9) {
+            // Group scenarios get the same optional expression sheets.
+            await addColumnIfNotExists(
+              m,
+              groupExpressions,
+              groupExpressions.sheet,
+            );
+            await customStatement(
+              'UPDATE group_expressions SET sheet = 2 WHERE nude = 1',
+            );
+          }
           print("finished update");
         }
       }

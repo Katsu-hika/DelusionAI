@@ -120,7 +120,7 @@ class _ImportCharacterState extends State<ImportCharacter> {
   }
 
   Future<void> _pickAndRead() async {
-    final result = await FilePicker.pickFiles(
+    final result = await FilePicker.platform.pickFiles(
       type: FileType.any,
       withData: true, // loads bytes directly (works on all platforms)
     );
