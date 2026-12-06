@@ -18,6 +18,7 @@ class CustomTextFormField extends StatelessWidget{
   final bool? expands;
   final String? Function(String?)? validator;
   final bool? obscureText;
+  final bool? autocorrect;
 
 
   const CustomTextFormField({
@@ -37,7 +38,8 @@ class CustomTextFormField extends StatelessWidget{
     this.focusModeTitle,
     this.expands,
     this.validator,
-    this.obscureText
+    this.obscureText,
+    this.autocorrect
 
   });
 
@@ -58,6 +60,7 @@ class CustomTextFormField extends StatelessWidget{
             maxLines: maxLines,
             validator: validator,
             obscureText: obscureText ?? false,
+            autocorrect: autocorrect ?? true,
             decoration: InputDecoration(
               label: label,
               hint: hint,
@@ -97,6 +100,7 @@ class CustomTextFormField extends StatelessWidget{
         expands: expands ?? false,
         validator: validator,
         obscureText: obscureText ?? false,
+        autocorrect: autocorrect ?? true,
         decoration: InputDecoration(
           label: label,
           hint: hint,

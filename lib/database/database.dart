@@ -149,6 +149,13 @@ class AppSettings extends Table {
   TextColumn get apiUrl => text().named('api_url').nullable()();
   TextColumn get apiKey => text().named('api_key').nullable()();
   TextColumn get modelId => text().named('model_id').nullable()();
+  TextColumn get deepseekApiKey => text().named('deepseek_api_key').nullable()();
+  TextColumn get deepseekModelId => text().named('deepseek_model_id').nullable()();
+  TextColumn get openrouterApiKey => text().named('openrouter_api_key').nullable()();
+  TextColumn get openrouterModelId => text().named('openrouter_model_id').nullable()();
+  TextColumn get customApiUrl => text().named('custom_api_url').nullable()();
+  TextColumn get customApiKey => text().named('custom_api_key').nullable()();
+  TextColumn get customModelId => text().named('custom_model_id').nullable()();
   IntColumn get contextSize => integer().named('context_size').withDefault(const Constant(32000))();
   IntColumn get maxTokens => integer().named('max_tokens').withDefault(const Constant(1024))();
   RealColumn get temperature => real().named('temperature').withDefault(const Constant(1.10))();
@@ -204,13 +211,25 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 7;
 
 
   //dart run build_runner build
 
   @override
   MigrationStrategy get migration {
+
+    Future<void> addColumnIfNotExists(Migrator m, TableInfo<Table, dynamic> table, GeneratedColumn column) async{
+      try{
+        await m.addColumn(table, column);
+      } catch (e){
+        if(!e.toString().contains('duplicate')){
+          print("Column ${column.name} already exists, ignoring.");
+          rethrow;
+        }
+      }
+    }
+
     return MigrationStrategy(
       beforeOpen: (details) async{
         await customStatement('PRAGMA foreign_keys = ON');
@@ -223,7 +242,14 @@ class AppDatabase extends _$AppDatabase {
           m.createTable(groupVisualNovelScenarios);
           m.createTable(groupExpressions);
           m.createTable(vnGroupMessages);
-          m.addColumn(chats, chats.groupId);
+          await addColumnIfNotExists(m, chats, chats.groupId);
+          await addColumnIfNotExists(m, appSettings, appSettings.deepseekApiKey);
+          await addColumnIfNotExists(m, appSettings, appSettings.deepseekModelId);
+          await addColumnIfNotExists(m, appSettings, appSettings.openrouterApiKey);
+          await addColumnIfNotExists(m, appSettings, appSettings.openrouterModelId);
+          await addColumnIfNotExists(m, appSettings, appSettings.customApiUrl);
+          await addColumnIfNotExists(m, appSettings, appSettings.customApiKey);
+          await addColumnIfNotExists(m, appSettings, appSettings.customModelId);
           print("finished update");
         }
       }

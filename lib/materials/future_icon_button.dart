@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// Versão resumida do Elevated Button com loading no onPressed.
 /// Caso leadingIcon não seja nulo, o botão será um ElevatedButton.icon
 class FutureIconButton extends StatefulWidget {
-  final Icon icon;
+  final Widget icon;
   final ButtonStyle? buttonStyle;
   final Future<void> Function()? onPressed;
   final Widget? loadingWidget;

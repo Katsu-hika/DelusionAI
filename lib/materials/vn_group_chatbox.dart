@@ -198,10 +198,12 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
     final controller = widget.controller;
     final screenSize = MediaQuery.of(context).size;
     final charName = controller.vnSentences[controller.currentIndex].name;
+    // Narration sentences (json "name": "None") store an empty name.
+    final String displayedName = charName.isEmpty ? '…' : charName;
 
     //considera os paddings internos do container (ex: 10 de cada lado)
     const horizontalPadding = 20;
-    final double availableWidth = screenSize.width - horizontalPadding;
+    final double availableWidth = screenSize.width * 0.95 - horizontalPadding;
 
     //1. Calcula o total de linhas com a string COMPLETA
     final int totalLines = _calculateLines(
@@ -210,26 +212,19 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
       availableWidth
     );
 
-    // 2. Determina a altura final do container em pixels
-    final double targetHeight = screenSize.height * _getContainerHeightFactor(totalLines);
+    // 2. Determina a altura final do container em pixels.
+    // Em landscape a altura da tela é pequena, então garantimos um tamanho
+    // mínimo para a caixa de diálogo continuar legível.
+    final double targetHeight = (screenSize.height * _getContainerHeightFactor(totalLines))
+        .clamp(100.0, screenSize.height * 0.35)
+        .toDouble();
 
     print("[VN GROUP CHATBOX] sentence : $sentence");
     print("[VN GROUP CHATBOX] full text: ${controller._currentFullText}");
 
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return Stack(
       children: [
-        _callbackWidget != null
-          ? SizedBox(
-            height: 45,
-            child: Align(
-              alignment: Alignment.bottomRight,
-              child: _callbackWidget!
-            )
-          )
-          : const SizedBox(height:45),
-
         Container(
           height: targetHeight ,
           width: double.infinity,
@@ -245,77 +240,93 @@ class _VnGroupChatBoxState extends State<VnGroupChatBox> {
               stops: [0.0, 0.2]
             )
           ),
-          child: Padding(
-            padding: const EdgeInsetsGeometry.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, 
-              children: [
-                Text(
-                  charName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+          // The title and the sentence occupy 95% of the chatbox width; the
+          // rightmost 5% is reserved for the floating icons (tap-to-continue
+          // arrow, loading spinner and Reply button).
+          child: FractionallySizedBox(
+            widthFactor: 0.95,
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsetsGeometry.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start, 
+                children: [
+                  Text(
+                    displayedName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                //caixa com texto
-                Expanded(
-                  child: SizedBox(
-                    child: ShaderMask(
-                      shaderCallback: (Rect bounds) {
-                        return const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          // Define as cores do degradê baseado na opacidade.
-                          // O texto completo aparece onde está 'white' (opaco) e some onde está 'transparent'.
-                          colors: [
-                            Colors.transparent,
-                            Colors.white,
-                            Colors.white,
-                            Colors.white,
-                          ],
-                          // Controla onde o fade começa e termina (valores entre 0.0 e 1.0)
-                          stops: [0.0, 0.15, 0.85, 1.0], 
-                        ).createShader(bounds);
-                      },
-                      // O BlendMode.dstIn faz com que a opacidade do Shader mascare o filho
-                      blendMode: BlendMode.dstIn,
-                      child: SingleChildScrollView(
-                        controller: controller.scrollController,
-                        padding: const EdgeInsets.only(top: 4),
-                        physics: const BouncingScrollPhysics(),
-                        child: ValueListenableBuilder<String>(
-                          valueListenable: controller.typewriterNotifier, 
-                          builder: (context, sentence, _){
-                            if(!controller.isStreaming && sentence.isEmpty){
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                controller.startTypewriter();
-                              });
+                  const SizedBox(height: 5),
+                  //caixa com texto
+                  Expanded(
+                    child: SizedBox(
+                      child: ShaderMask(
+                        shaderCallback: (Rect bounds) {
+                          return const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            // Define as cores do degradê baseado na opacidade.
+                            // O texto completo aparece onde está 'white' (opaco) e some onde está 'transparent'.
+                            colors: [
+                              Colors.transparent,
+                              Colors.white,
+                              Colors.white,
+                              Colors.white,
+                            ],
+                            // Controla onde o fade começa e termina (valores entre 0.0 e 1.0)
+                            stops: [0.0, 0.15, 0.85, 1.0], 
+                          ).createShader(bounds);
+                        },
+                        // O BlendMode.dstIn faz com que a opacidade do Shader mascare o filho
+                        blendMode: BlendMode.dstIn,
+                        child: SingleChildScrollView(
+                          controller: controller.scrollController,
+                          padding: const EdgeInsets.only(top: 4),
+                          physics: const BouncingScrollPhysics(),
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: controller.typewriterNotifier, 
+                            builder: (context, sentence, _){
+                              if(!controller.isStreaming && sentence.isEmpty){
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  controller.startTypewriter();
+                                });
+                              }
+                              //inicia a sentença na primeira vez
+                              return StreamingMarkdownText(
+                                text: sentence,
+                                customStyle: const CustomTextStyle(
+                                  baseTextColor: Color.fromARGB(255, 255, 255, 255),
+                                  quotedTextColor: Color.fromARGB(255, 53, 164, 255),
+                                  asteriskTextColor: Color.fromARGB(255, 180, 180, 180),
+                                ),
+                                style: const TextStyle(
+                                  height: 1.4, // Melhora o espaçamento das linhas
+                                  fontSize: 16,
+                                ),
+                              );
                             }
-                            //inicia a sentença na primeira vez
-                            return StreamingMarkdownText(
-                              text: sentence,
-                              customStyle: const CustomTextStyle(
-                                baseTextColor: Color.fromARGB(255, 255, 255, 255),
-                                quotedTextColor: Color.fromARGB(255, 53, 164, 255),
-                                asteriskTextColor: Color.fromARGB(255, 180, 180, 180),
-                              ),
-                              style: const TextStyle(
-                                height: 1.4, // Melhora o espaçamento das linhas
-                                fontSize: 16,
-                              ),
-                            );
-                          }
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
+        // Indicator (tap-to-continue arrow, loading spinner or Reply button)
+        // floating at the bottom end of the chatbox.
+        if (_callbackWidget != null)
+          Positioned(
+            right: 5,
+            bottom: 2,
+              child:
+              _callbackWidget!,
+          ),
       ],
     );
   }

@@ -60,18 +60,37 @@ class AppsettingsRepository {
     }
   }
 
-  /// Save API connection
+  /// Save API connection.
+  ///
+  /// Always updates the "last used" columns (apiUrl, apiKey, modelId) and,
+  /// when the profile-specific arguments are provided, also updates the
+  /// matching profile columns (deepseek, openrouter or custom). Profile columns
+  /// that are not provided are left unchanged.
   Future<void> saveAPIConnection(
     String apiUrl,
     String apiKey,
-    String modelId,
-  ) async {
+    String modelId, {
+    String? deepseekApiKey,
+    String? deepseekModelId,
+    String? openrouterApiKey,
+    String? openrouterModelId,
+    String? customApiUrl,
+    String? customApiKey,
+    String? customModelId,
+  }) async {
     try {
       await (db.update(db.appSettings)..where((t) => t.id.equals(1))).write(
         AppSettingsCompanion(
           apiUrl: Value(apiUrl),
           apiKey: Value(apiKey),
           modelId: Value(modelId),
+          deepseekApiKey: deepseekApiKey == null ? const Value.absent() : Value(deepseekApiKey),
+          deepseekModelId: deepseekModelId == null ? const Value.absent() : Value(deepseekModelId),
+          openrouterApiKey: openrouterApiKey == null ? const Value.absent() : Value(openrouterApiKey),
+          openrouterModelId: openrouterModelId == null ? const Value.absent() : Value(openrouterModelId),
+          customApiUrl: customApiUrl == null ? const Value.absent() : Value(customApiUrl),
+          customApiKey: customApiKey == null ? const Value.absent() : Value(customApiKey),
+          customModelId: customModelId == null ? const Value.absent() : Value(customModelId),
         )
       );
     } catch (e) {

@@ -1,0 +1,9 @@
+Analyzing vn_ui_button.dart, custom_text_button.dart, vn_chat.dart, vn_group_chat.dart...
+
+   info - lib\vn_chat.dart:461:13 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_chat.dart:469:13 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_chat.dart:475:13 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_chat.dart:514:17 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\vn_group_chat.dart:580:17 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+
+5 issues found.
